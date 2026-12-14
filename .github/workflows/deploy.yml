@@ -15,10 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     env:
       BASE_URL: /${{ github.event.repository.name }}
@@ -30,12 +27,20 @@ jobs:
           node-version: 22
       - name: Install MyST
         run: npm install -g mystmd
-      # The notebooks are committed with their outputs, so the site is built
-      # without re-executing them. --strict fails the build on any warning.
       - name: Build HTML
         run: myst build --html --strict
+      - name: Check the output
+        run: ls -la _build/html | head -20 && test -f _build/html/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./_build/html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
