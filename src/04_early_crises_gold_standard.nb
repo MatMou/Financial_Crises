@@ -1,0 +1,219 @@
+#%% md
+# Session 4. Early crises and the gold standard
+
+The mechanisms of Session 2 were formalised in the twentieth century, but the phenomena are old. This session follows financial crises from the first well-documented speculative episodes of the seventeenth and eighteenth centuries to the end of the classical gold standard in 1914. Three themes run through it. Speculative booms were repeatedly fuelled by financial innovation and by credit. Banking panics were recurrent where no institution would lend freely in a panic, and became rarer where one did. And the gold standard, which tied national money supplies to a common anchor, transmitted shocks across countries and constrained the response to them. The institutional answers of the period, the lender-of-last-resort doctrine and, in the United States, the Federal Reserve, still shape crisis management today.
+
+**Learning objectives.** After this session you should be able to:
+
+1. analyse the speculative episodes of 1637 and 1720 with the displacement-boom-panic framework, and assess the debate over whether they were bubbles;
+2. explain the price-specie-flow mechanism, the "rules of the game" and the trilemma faced by countries on gold;
+3. describe how the Bank of England learned to act as lender of last resort between 1825 and 1890;
+4. explain why the United States suffered recurrent panics under the National Banking System, using the data on New York money-market rates;
+5. analyse the Panic of 1907 and its role in the creation of the Federal Reserve, and the Baring crisis as an example of core-periphery transmission.
+
+**Key readings.** {cite:t}`Kindleberger1978`, chapters 1-4; {cite:t}`Eichengreen2008`, chapter 2; {cite:t}`MoenTallman1992`; {cite:t}`Miron1986`; {cite:t}`FrehenGoetzmannRouwenhorst2013`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, ews, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.2f}".format
+
+#%% md
+## 1. Early speculative episodes
+
+### 1.1 Tulip mania, 1636-1637
+
+In the winter of 1636-1637, prices of rare tulip bulbs in the Dutch Republic rose sharply and then collapsed in February 1637, when buyers stopped appearing at the auctions in Haarlem. The episode became, through nineteenth-century retellings, the archetypal mania. Historical research has made it much less dramatic. {cite:t}`Garber1989` argues that the prices of rare bulbs followed a pattern typical of new varieties, high when scarce and falling as they are propagated, and that the most extreme prices were quoted on informal forward contracts that were largely not honoured and were later annulled at a fraction of their value. {cite:t}`Goldgar2007`, working from notarial archives, finds that the trade involved a limited group of merchants and artisans, and no evidence of widespread bankruptcies or economic damage. Whatever the extent of the speculation, the episode did not involve the banking system, which is why it left so little trace in the economy.
+
+### 1.2 The Mississippi and South Sea schemes, 1719-1720
+
+The episodes of 1719-1720 in France and Britain were different, because they were tied to public debt and to money creation. Both governments had emerged from the War of the Spanish Succession with large debts, and both turned to schemes that exchanged government debt for shares in privileged trading companies.
+
+In France, John Law obtained in 1716 the right to found a note-issuing bank, which became the royal bank (Banque Royale) in 1718, and took control of the company that became the Compagnie des Indes, with monopolies on colonial trade, tax collection and the mint. The company offered its shares in exchange for government debt, and the bank issued notes that buyers used to pay for shares. Share prices rose about twentyfold during 1719. When holders tried to convert gains into gold or goods in 1720, Law restricted convertibility, devalued the shares and the notes by decree, and the system collapsed; Law left France in December 1720 {cite:p}`Velde2007`.
+
+In Britain, the South Sea Company, founded in 1711 with a monopoly of trade with Spanish America of little commercial value, proposed in 1720 to take over most of the national debt in exchange for its shares. The higher the share price, the fewer shares it had to give to each debt holder, so the company had a strong interest in raising the price, which it did by lending to buyers against its own shares and by selling new subscriptions on instalment terms. The share price rose from about 130 pounds in January 1720 to about 1,000 pounds at the end of June and fell back below 200 pounds by the autumn. Parliament's Bubble Act of June 1720, which restricted the formation of joint-stock companies without a charter, protected the company from competing issues; its effect on the collapse is debated.
+
+The episodes are often cited as irrational manias, but the evidence is mixed. {cite:t}`FrehenGoetzmannRouwenhorst2013` show that the 1720 boom in London, Paris and Amsterdam was concentrated in companies associated with real innovations in Atlantic trade and in insurance, consistent with Kindleberger's notion of a displacement, even if valuations went far beyond what those innovations justified. {cite:t}`TeminVoth2004` find, from the ledgers of a London goldsmith bank, that a well-informed investor bought South Sea shares while expecting the price to fall later, and profited from riding the bubble, which is the behaviour modelled by {cite:t}`AbreuBrunnermeier2003`. The common ingredients with modern booms are clear: a plausible story of new profit opportunities, the use of credit secured by the asset itself, and a link with public finance that made the government a party to the boom.
+
+## 2. The classical gold standard
+
+### 2.1 How it worked
+
+Under a gold standard, each currency is defined as a fixed weight of gold, and the monetary authority converts notes into gold at that price on demand. Exchange rates between gold currencies are then fixed within narrow bands (the gold points) set by the cost of shipping gold. Britain was effectively on gold from the early eighteenth century and legally from the resumption of convertibility in 1821, after the suspension that had lasted since 1797. Most other major economies adopted gold in the 1870s, after Germany's switch in 1871-1873, and the United States resumed convertibility in 1879. The *classical* gold standard of 1880-1914 was therefore a system in which most of the world's trade and capital flows were conducted between currencies with fixed gold values.
+
+**The price-specie-flow mechanism**, described by David Hume in 1752, explains adjustment in the textbook version. A country with a trade deficit loses gold, its money supply contracts and its prices fall, which makes its goods cheaper and restores the balance; the surplus country gains gold, and its prices rise. In practice, adjustment worked faster through capital flows and interest rates than through prices. Central banks, led by the Bank of England, raised their discount rates when gold flowed out, which attracted short-term capital and stopped the outflow. Keynes later called the Bank of England the "conductor of the international orchestra", because a change in Bank Rate moved interest rates and gold flows throughout the system.
+
+**The rules of the game**, the expectation that central banks would reinforce gold flows (contract credit when losing gold, expand it when gaining) rather than offset them, were often broken: {cite:t}`Bloomfield1959` found that central banks sterilised gold flows in most years. What made the system work was **credibility**: markets expected that a country would defend its parity and, if it suspended convertibility in an emergency, would return to it at the old parity afterwards. {cite:t}`BordoKydland1995` interpret the gold standard as a contingent rule of this kind. Because the commitment was credible, capital flowed in when a currency weakened, in anticipation of its recovery, which stabilised the system.
+
+### 2.2 The trilemma
+
+A country cannot simultaneously have a fixed exchange rate, free capital movements and an independent monetary policy. Under the gold standard, countries chose the first two. Monetary policy was devoted to the parity, so the domestic economy bore the adjustment to external shocks, through deflation and unemployment. This was politically tolerable before 1914, when suffrage was limited and labour was weakly organised, and became much harder after the First World War {cite:p}`Eichengreen2008`. The same constraint returns in the interwar period (Session 5), in Bretton Woods (Session 6), in emerging markets in the 1990s (Session 7) and in the euro area (Session 12).
+
+The next figure uses the Reinhart-Rogoff data to show the spread of the gold standard and the number of banking crises that started each year.
+
+#%% code
+rr = data.reinhart_rogoff().sort_values(["country", "year"])
+rr = rr[rr["independence"].fillna(1) == 1].copy()
+rr["banking_start"] = rr.groupby("country")["banking"].transform(ews.crisis_starts)
+early = rr[rr.year.between(1800, 1913)]
+gold = early.groupby("year")["gold_standard"].mean() * 100
+starts = early.groupby("year")["banking_start"].sum()
+
+fig, axes = plt.subplots(2, 1, figsize=(9, 5.6), sharex=True, height_ratios=[1, 1.2])
+axes[0].plot(gold.index, gold, color=plotting.PALETTE[0])
+axes[0].set_ylabel("% of countries")
+axes[0].set_title("Share of independent countries on the gold standard")
+axes[1].bar(starts.index, starts, color=plotting.PALETTE[1], width=0.8)
+axes[1].set_ylabel("Number of countries")
+axes[1].set_title("Banking crises starting in each year")
+for y in [1825, 1837, 1857, 1866, 1873, 1890, 1907]:
+    axes[1].annotate(str(y), (y, starts.get(y, 0)), xytext=(0, 3), textcoords="offset points",
+                     ha="center", fontsize=8)
+plotting.source_note(fig, "Source: Reinhart and Rogoff global crises data; independent countries only.")
+plt.show()
+
+#%% md
+Banking crises clustered in a few years, 1825, 1837-1839, 1857, 1873, 1890-1893 and 1907, and each cluster had an international dimension. The 1825 crisis in London followed a boom in lending to newly independent Latin American states and in mining ventures there. The 1857 panic began in the United States and spread to Britain and Hamburg through trade credit. The 1873 crisis started in Vienna in May and reached New York in September, after a railway boom in both. The 1890 crisis began with the near-failure of Baring Brothers over Argentine securities and was followed by crises in Argentina, Uruguay, Brazil, Australia and the United States in 1893. These episodes are the historical origin of the view, central to Session 7, that capital flows to the periphery are a source of crises in both lender and borrower countries.
+
+## 3. Banking panics and the lender of last resort in Britain
+
+Britain's experience shows how a central bank learned to act as lender of last resort. The **crisis of 1825** followed the Latin American lending boom; when the boom collapsed in December, dozens of English country banks failed. The Bank of England, after initial hesitation, lent heavily against a wide range of collateral and, by its own account, used almost every means of lending it could. The **Bank Charter Act of 1844** separated the Bank's note issue from its banking business and limited the issue of notes not backed by gold. In the crises of 1847, 1857 and 1866 the government suspended the Act, authorising the Bank to issue notes beyond the legal limit; in 1847 and 1866 the announcement alone was enough to calm the market.
+
+The **Overend, Gurney crisis of 1866** was the episode that prompted {cite:t}`Bagehot1873` to write *Lombard Street*. Overend, Gurney and Co., the largest discount house in London, had converted to a limited company in 1865 after losses on long-term investments. When it failed on 10 May 1866, the panic of the following day ("Black Friday") led to runs on banks and discount houses throughout London. The Bank of England lent heavily and the Act was suspended, but it let Overend fail, judging it insolvent. Bagehot's argument was that the Bank should acknowledge its responsibility as the holder of the nation's ultimate reserve and announce in advance that it would lend freely in a panic, at a high rate, on good securities. After 1866 Britain had no systemic banking panic until 1914. {cite:t}`Bignon2012` show from the Bank's records that its lending in the crises of the period was governed mainly by the quality of the collateral offered rather than by the identity of the borrower, which is the practical meaning of Bagehot's rule.
+
+The **Baring crisis of 1890** showed the next step: coordinated rescue of a large institution. Baring Brothers, one of the two most prominent merchant banks in London, had underwritten large issues of Argentine securities that it could not sell when Argentina's economic and political crisis deepened. In November 1890 the Governor of the Bank of England, William Lidderdale, organised a guarantee fund to which the Bank, the government, the joint-stock banks and other houses contributed, so that Barings could meet its obligations while it was wound down; the Bank borrowed gold from the Banque de France and obtained support from Russia to protect its reserves. The panic was contained in London, but the crisis in Argentina and the stop in British lending to Latin America contributed to a wave of crises in the region {cite:p}`MitchenerWeidenmier2008`.
+
+## 4. Panics in the United States
+
+The United States had no central bank between 1836, when the charter of the Second Bank of the United States expired, and 1914. The National Banking Acts of 1863-1864 created federally chartered banks that issued notes backed by U.S. government bonds, but they did not create a lender of last resort. Under the reserve requirements, country banks could hold part of their reserves as deposits in banks in reserve cities, which in turn held reserves in New York; the New York banks lent much of these funds on call to stockbrokers. Reserves were thus pyramided on the New York call-money market.
+
+Two features made this system fragile. The supply of currency was **inelastic**, because note issue depended on banks' holdings of government bonds rather than on the demand for cash. And the demand for cash was **seasonal**: every autumn, farmers needed currency to move the harvest, country banks withdrew their balances from New York, and money-market rates rose. A shock in the autumn, when reserves were already tight, could trigger a panic. When it did, the New York Clearing House Association issued clearing-house loan certificates that banks used among themselves instead of cash, and banks jointly suspended the conversion of deposits into currency {cite:p}`Gorton1985`. {cite:t}`Sprague1910` documented the panics of 1873, 1884, 1890, 1893 and 1907 for the National Monetary Commission.
+
+The NBER's monthly series of call-money rates in New York shows both features.
+
+#%% code
+nyc = data.fred(["M13001USM156NNBR", "M13002US35620M156NNBR"]).rename(
+    columns={"M13001USM156NNBR": "call", "M13002US35620M156NNBR": "cp"})
+call = nyc["call"].loc["1857":"1914-07"]
+
+fig, ax = plt.subplots()
+ax.plot(call.index, call, color=plotting.PALETTE[0], lw=1)
+for d, lab in {"1873-09-01": "1873", "1884-05-01": "1884", "1890-08-01": "1890",
+               "1893-06-01": "1893", "1907-10-01": "1907"}.items():
+    ax.annotate(lab, (pd.Timestamp(d), call.loc[d]), xytext=(4, 2), textcoords="offset points", fontsize=8)
+ax.set_ylabel("Percent per year (monthly average)")
+ax.set_title("Call-money rate in New York, 1857-1914")
+plotting.source_note(fig, "Source: NBER Macrohistory Database (series m13001), via FRED.")
+plt.show()
+
+#%% code
+pre = call.loc["1890":"1908"]
+post = nyc["call"].loc["1922":"1928"]
+seas = pd.DataFrame({"1890-1908 (National Banking era)": pre.groupby(pre.index.month).mean(),
+                     "1922-1928 (Federal Reserve)": post.groupby(post.index.month).mean()})
+fig, ax = plt.subplots()
+for (lab, s), c in zip(seas.items(), plotting.PALETTE):
+    ax.plot(s.index, s, marker="o", ms=5, color=c, label=lab)
+ax.set_xticks(range(1, 13), ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
+ax.set_ylabel("Average call-money rate, %")
+ax.set_title("Seasonal pattern of New York money-market rates before and after the Federal Reserve")
+ax.legend(loc="upper left")
+plt.show()
+seas.round(2).T
+
+#%% md
+The first figure shows rate spikes in every panic of the period; in September 1873, after the failure of the banking house Jay Cooke and Company and the ten-day closure of the New York Stock Exchange, the monthly average call rate exceeded 60 percent. The second figure reproduces the finding of {cite:t}`Miron1986`: before the Federal Reserve, rates rose sharply in the autumn, from under 3 percent in the summer to about 5 to 6 percent in October-December, and the variance of rates was highest in those months. After the Federal Reserve began operating in 1914 and accommodated the seasonal demand for currency, the seasonal pattern largely disappeared. Miron argues that the frequency of panics fell for the same reason: the autumn tightness that made the system vulnerable was gone.
+
+## 5. The Panic of 1907
+
+The panic of 1907 was the last and one of the most severe of the National Banking era, and it led directly to the creation of the Federal Reserve. Its centre was not the national banks but the **trust companies** of New York, state-chartered institutions that had grown rapidly in the previous decade. They took deposits and lent against securities, but held lower cash reserves than national banks and were not members of the New York Clearing House, so they had no access to its collective support {cite:p}`MoenTallman1992`.
+
+The trigger was a failed attempt by F. Augustus Heinze and associates to corner the stock of the United Copper Company in mid-October 1907. Its collapse raised doubts about banks connected with the speculators, including the Knickerbocker Trust Company, whose president was linked to them. The Clearing House refused to support the Knickerbocker; a run on 22 October forced it to suspend payments, and runs spread to other trust companies, notably the Trust Company of America. With no central bank, J. P. Morgan organised the response: he assessed which institutions were solvent, organised pools of lending by banks and trust companies to support them, and raised call-money loans for brokers when the Stock Exchange was close to closing for lack of credit. The Treasury deposited government funds in national banks. Nonetheless, the Clearing House issued loan certificates, banks across the country restricted cash payments for several weeks, and currency traded at a premium over deposits. Industrial production fell sharply and the recession of 1907-1908 was among the deepest of the period {cite:p}`BrunerCarr2007`.
+
+The lesson drawn at the time was that the United States needed an institution able to provide an elastic currency and to act as lender of last resort, rather than relying on a private banker. The Aldrich-Vreeland Act of 1908 allowed emergency currency issues and created the National Monetary Commission, whose work led to the Federal Reserve Act of December 1913. The design reflected political compromise: twelve regional Reserve Banks under a Board in Washington, with discounting of eligible commercial paper as the main lending tool. The interwar period would test whether this design could stop a panic (Session 5).
+
+## 6. Crises in the periphery
+
+For the countries that borrowed from London, Paris and Berlin, the gold standard offered access to capital at lower cost, since adherence to gold signalled fiscal discipline. {cite:t}`BordoRockoff1996` call it a "good housekeeping seal of approval" and find that adherence lowered borrowing costs. But capital flows to the periphery were procyclical and subject to sudden stops: when lenders in the core became cautious, or when commodity prices fell, flows reversed, and borrowers on gold faced a choice between deflation and suspension of convertibility.
+
+The Reinhart-Rogoff data show how much more frequent sovereign default was in the periphery than in the core.
+
+#%% code
+latam = ["Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Costa Rica", "Dominican Republic",
+         "Ecuador", "El Salvador", "Guatemala", "Honduras", "Mexico", "Nicaragua", "Panama", "Paraguay",
+         "Peru", "Uruguay", "Venezuela"]
+core = ["United Kingdom", "France", "Germany", "Netherlands", "Belgium", "Switzerland", "Denmark",
+        "Sweden", "Norway", "United States"]
+d = rr[rr.year.between(1820, 1914)].copy()
+d["group"] = np.where(d.country.isin(latam), "Latin America", np.where(d.country.isin(core), "Core", None))
+d = d.dropna(subset=["group"])
+share = d.pivot_table(index="year", columns="group", values="external_default", aggfunc="mean") * 100
+
+fig, ax = plt.subplots()
+for (lab, s), c in zip(share.items(), plotting.PALETTE):
+    ax.plot(s.index, s, color=c, label=lab)
+ax.set_ylabel("% of independent countries in external default")
+ax.set_title("Sovereign external default in Latin America and in the core, 1820-1914")
+ax.legend(loc="upper right")
+plotting.source_note(fig, "Core: Western Europe and the United States. Source: Reinhart and Rogoff global crises data.")
+plt.show()
+
+#%% md
+Within a few years of the London crisis of 1825, which ended the lending boom of the early 1820s, more than half of the independent Latin American states were in default, and many remained so for decades, because settlements took long to negotiate. A second wave followed the end of the railway and public-works lending of the 1860s and early 1870s, and a smaller one the Baring crisis of 1890. In the core, external default was essentially absent. The pattern illustrates two features of sovereign lending that recur in Sessions 6 and 15: lending booms to the periphery end in waves of default when global conditions tighten, and defaulting countries regain access to markets after a period of exclusion, typically on restructured terms.
+
+## 7. Lessons from the gold standard era
+
+Three lessons from the period recur throughout the course. First, a lender of last resort that commits in advance to lend freely against good collateral can stop panics; where none existed, as in the United States, panics recurred. Second, a fixed exchange rate with free capital movements transmits shocks from one country to others and forces the burden of adjustment onto domestic output and prices, a constraint that became politically untenable once governments were accountable to mass electorates. Third, capital flows to the periphery financed development but also created recurrent cycles of boom, sudden stop and default. These lessons were partly forgotten in the 1920s, at great cost.
+
+## 8. Summary
+
+The episodes of 1637 and 1720 show the oldest ingredients of financial booms: a plausible displacement, credit secured by the asset itself and, in 1720, a link with public debt. Under the classical gold standard, banking crises clustered internationally in 1825, 1857, 1873, 1890-1893 and 1907. Britain learned to stop panics through the lender-of-last-resort practice codified by Bagehot, while the United States, without a central bank, suffered recurrent panics rooted in an inelastic currency and seasonal stringency, visible in the New York call-money rate. The Panic of 1907 led to the Federal Reserve. The periphery borrowed heavily and defaulted in waves.
+
+## Exercises
+
+:::{exercise} The 1907 panic in the money market
+:label: ex-4-1
+Plot the New York call-money and commercial-paper rates (`nyc`) from January 1906 to December 1908. How did the two rates behave during the panic? What does the difference tell you about the nature of the shock?
+:::
+
+:::{solution} ex-4-1
+:class: dropdown
+```python
+ax = nyc.loc["1906":"1908"].plot(); ax.set_ylabel("%"); plt.show()
+```
+The call rate, the price of overnight loans to brokers secured by stocks, spiked in October and November 1907 much more than the commercial-paper rate. The shock was a scramble for cash by banks and brokers (a liquidity shock in the money market), rather than a broad repricing of business credit risk, which is consistent with a panic in which solvent borrowers were denied liquidity.
+:::
+
+:::{exercise} Banking crises and the gold standard
+:label: ex-4-2
+Using the Reinhart-Rogoff panel for 1870-1913, compute the frequency of banking crisis starts per country-year for countries on and off the gold standard. Does the comparison support the claim that the gold standard was a source of instability? What selection problems affect the comparison?
+:::
+
+:::{solution} ex-4-2
+:class: dropdown
+```python
+p = rr[rr.year.between(1870, 1913)]
+p.groupby("gold_standard")["banking_start"].agg(["mean", "count"])
+```
+Countries joined and left the gold standard for reasons correlated with crises: richer countries with stronger institutions were more likely to adhere, and countries in crisis were more likely to suspend. The raw comparison does not identify the effect of the regime.
+:::
+
+:::{exercise} Bagehot today
+:label: ex-4-3
+State Bagehot's three principles for a lender of last resort and, for each, give one reason why a modern central bank might depart from it. Consider the difficulty of distinguishing illiquidity from insolvency in a panic, the stigma attached to borrowing from the central bank, and the role of non-bank financial institutions.
+:::
+
+:::{solution} ex-4-3
+:class: dropdown
+Lend freely: unlimited lending can finance insolvent institutions and create moral hazard. At a high rate: a penalty rate increases stigma, so banks avoid the facility until it is too late, which is why central banks in 2008 lowered the penalty and created auction facilities. Against good collateral: in a panic, the value of collateral depends on whether the panic is stopped, so central banks often accept a wider range of collateral at a haircut. Modern panics also involve money-market funds, dealers and other non-banks without direct access to the central bank. Session 17 develops these points.
+:::

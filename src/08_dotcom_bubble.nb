@@ -1,0 +1,245 @@
+#%% md
+# Session 8. The dot-com bubble and how to detect bubbles
+
+Between 1995 and March 2000 the Nasdaq Composite index rose almost sevenfold; by October 2002 it had lost 78 percent of its value and did not regain its peak for fifteen years. Several trillion dollars of market value disappeared. Yet the collapse produced only a mild recession and no banking crisis. This session uses the episode to address three questions that recur in the rest of the course. Can bubbles be identified while they are happening? Why do some asset-price collapses cause financial crises and others do not? And should monetary policy respond to asset prices? The last question links this session to the housing boom of Session 9, which followed the monetary easing of 2001-2004.
+
+**Learning objectives.** After this session you should be able to:
+
+1. describe the "new economy" boom and the evidence that technology stocks were overvalued, including violations of the law of one price;
+2. explain the arguments that rationalise high valuations and those that explain why arbitrage did not correct mispricing;
+3. apply the Phillips-Shi-Yu GSADF test to date-stamp explosive episodes in real time, and interpret its results;
+4. explain why the dot-com collapse caused no banking crisis, by contrast with credit-financed bubbles;
+5. compare the "lean" and "clean" positions on monetary policy and asset prices, and compute a Taylor rule benchmark.
+
+**Key readings.** {cite:t}`OfekRichardson2003`; {cite:t}`PastorVeronesi2006`; {cite:t}`BrunnermeierNagel2004`; {cite:t}`PhillipsShiYu2015`; {cite:t}`JordaSchularickTaylor2015`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import bubbles, data, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.2f}".format
+
+#%% md
+## 1. The new economy
+
+The late 1990s had a plausible displacement in Kindleberger's sense. Commercial use of the internet spread rapidly after 1995, and U.S. labour productivity growth, which had averaged about 1.5 percent a year since the early 1970s, accelerated to about 2.5 percent in 1996-2000. {cite:t}`OlinerSichel2000` attributed about two thirds of the acceleration to the production and use of information technology. If productivity growth had risen permanently, higher corporate profits and higher stock prices were justified.
+
+Valuations nonetheless rose far beyond what most estimates of the productivity gains could support. The cyclically adjusted price-earnings ratio of U.S. stocks reached 44 in December 1999, its highest value since records begin in 1881 (Session 2). Internet firms went public with little or no earnings, and the average first-day return on U.S. initial public offerings reached about 70 percent in 1999 {cite:p}`LjungqvistWilhelm2003`. Federal Reserve Chairman Alan Greenspan asked in December 1996 how one would know when "irrational exuberance" had unduly escalated asset values; the Nasdaq more than tripled over the following three years.
+
+#%% code
+nq = data.fred("NASDAQCOM")["NASDAQCOM"].dropna()
+peak_day, peak = nq.loc["2000"].idxmax(), nq.loc["2000"].max()
+trough_day, trough = nq.loc["2002"].idxmin(), nq.loc["2002"].min()
+recovered = nq[(nq.index > trough_day) & (nq > peak)].index[0]
+print(f"Nasdaq close: 3 Jan 1995 {nq.loc['1995-01-03']:.0f}; peak {peak:.2f} on {peak_day:%d %b %Y}; "
+      f"trough {trough:.2f} on {trough_day:%d %b %Y} ({trough / peak - 1:.1%}); peak regained {recovered:%d %b %Y}")
+
+fig, ax = plt.subplots()
+x = nq.loc["1994":"2016"]
+ax.plot(x.index, x, color=plotting.PALETTE[0], lw=1)
+ax.set_yscale("log")
+ax.set_yticks([500, 1000, 2000, 5000], ["500", "1,000", "2,000", "5,000"])
+ax.yaxis.set_minor_formatter(plt.NullFormatter())
+plotting.mark_events(ax, {"1996-12-05": "Greenspan speech", "2000-03-10": "Peak",
+                          "2002-10-09": "Trough", "2015-04-23": "Peak regained"}, y=0.25)
+ax.set_ylabel("Index (log scale)")
+ax.set_title("Nasdaq Composite index, 1994-2016")
+plotting.source_note(fig, "Source: Nasdaq OMX via FRED (daily close).")
+plt.show()
+
+#%% md
+## 2. Was it a bubble?
+
+### 2.1 Evidence of mispricing
+
+The cleanest evidence comes from violations of the law of one price. In March 2000, the computer company 3Com sold about 5 percent of its subsidiary Palm in an IPO and announced that it would distribute its remaining Palm shares to 3Com shareholders, 1.5 Palm shares for each 3Com share. After the IPO, the market value of 3Com was lower than the value of the Palm shares it held: the market implicitly valued 3Com's other businesses at minus 22 billion dollars. {cite:t}`LamontThaler2003` document several such carve-outs; the mispricing persisted for months because Palm shares were expensive or impossible to borrow for short selling.
+
+{cite:t}`OfekRichardson2003` relate the rise and fall of internet stocks to short-sale constraints and to the composition of their investors. Internet stocks were held disproportionately by retail investors, a small float made shorting costly, and the expiry of lock-up agreements, which allowed insiders to sell large numbers of shares from late 1999 onwards, coincided with the fall in prices. Pessimists could not express their views, so prices reflected the views of optimists, as in the model of {cite:t}`Miller1977`.
+
+### 2.2 Rationalising high valuations
+
+{cite:t}`PastorVeronesi2006` argue that high valuations can be rational when uncertainty about a firm's future profitability is high. Because the value of a firm is a convex function of its growth rate, greater uncertainty about the growth rate raises its expected value. Calibrating their model to the Nasdaq, they find that the peak valuations of 2000 are consistent with an uncertainty about average future profitability that is high but not implausible, and that the subsequent decline coincided with a fall in uncertainty. On this view the episode was a rational response to a genuine technological revolution whose winners were unknown, not a bubble.
+
+### 2.3 Why arbitrage did not stop it
+
+If rational investors thought prices were too high, why did they not sell? {cite:t}`BrunnermeierNagel2004` find that hedge funds, the investors best placed to arbitrage, were heavily invested in technology stocks during the boom and reduced their holdings before the peak, which is the behaviour predicted by {cite:t}`AbreuBrunnermeier2003`: when each arbitrageur is uncertain about when others will sell, riding the bubble is profitable as long as one exits before the crash. Funds that bet against the bubble too early, such as Julian Robertson's Tiger Management, suffered redemptions and closed in March 2000, shortly before the peak, illustrating the limits to arbitrage of {cite:t}`ShleiferVishny1997`.
+
+## 3. Detecting bubbles in real time
+
+### 3.1 The GSADF test
+
+Under a standard present-value model with a constant discount rate, the price-dividend ratio is stationary if prices are driven by fundamentals, and explosive during a rational bubble. {cite:t}`PhillipsShiYu2015` build on this to propose a recursive test that can date-stamp explosive episodes using only data available up to each date. For each end date $r_2$, they estimate the augmented Dickey-Fuller regression
+
+$$
+\Delta y_t = a + \rho\, y_{t-1} + \sum_{j=1}^{k} \phi_j \Delta y_{t-j} + e_t
+$$
+
+on every window $[r_1, r_2]$ with at least a minimum length $w$, and take the largest $t$-statistic on $\rho$: the **backward sup ADF** statistic, $BSADF(r_2)$. A date belongs to an explosive episode when $BSADF$ exceeds its critical value, which is obtained by simulating a random walk. The **generalised sup ADF** statistic, $GSADF = \max_{r_2} BSADF(r_2)$, tests the null of no explosive episode in the whole sample. Because each $BSADF(r_2)$ uses only data up to $r_2$, the test can in principle be run in real time; because it considers windows that start at different dates, it can detect several episodes in one sample, which earlier tests could not.
+
+`bubbles.bsadf` computes the statistic for all end dates efficiently, using cumulative sums of the regression cross-products, and `bubbles.critical_values` simulates the null distribution. We apply the test to the price-dividend ratio of the S&P Composite index from Shiller's data, the series studied by {cite:t}`PhillipsShiYu2015`, with the minimum window they recommend, $r_0 = 0.01 + 1.8/\sqrt{T}$.
+
+#%% code
+sh = data.shiller()
+pdr = (sh["price"] / sh["dividend"]).dropna()
+T = len(pdr)
+b = bubbles.bsadf(pdr.values)
+b.index = pdr.index[1:]
+cv = bubbles.critical_values(T, reps=199, seed=1)       # about 1.5 minutes
+cv95 = pd.Series(cv["bsadf"][0.95], index=b.index)
+print(f"T = {T}, minimum window = {int(np.floor((0.01 + 1.8 / np.sqrt(T)) * T))} months")
+print(f"GSADF = {np.nanmax(b):.2f}; simulated critical values: "
+      + ", ".join(f"{int(q * 100)}%: {v:.2f}" for q, v in cv["gsadf"].items()))
+
+episodes = bubbles.episodes(b > cv95, min_length=6)
+print("Explosive episodes of at least six months:")
+for s, e in episodes:
+    print(f"  {s:%b %Y} - {e:%b %Y}")
+
+#%% code
+fig, axes = plt.subplots(2, 1, figsize=(9.5, 5.8), sharex=True, height_ratios=[1.2, 1])
+axes[0].plot(pdr.index, pdr, color=plotting.PALETTE[0], lw=1)
+axes[0].set_title("Price-dividend ratio of the S&P Composite")
+axes[1].plot(b.index, b, color=plotting.PALETTE[0], lw=1, label="BSADF statistic")
+axes[1].plot(cv95.index, cv95, color=plotting.PALETTE[1], lw=1, label="95% critical value")
+axes[1].set_title("Backward sup ADF test (Phillips, Shi and Yu, 2015)")
+axes[1].legend(loc="upper left")
+for ax in axes:
+    plotting.shade(ax, episodes)
+plotting.source_note(fig, "Shaded: explosive episodes of at least six months. Source: Shiller data; author's calculations.")
+plt.show()
+
+#%% md
+The test detects an explosive episode in the price-dividend ratio from September 1996 to August 2001, beginning more than three years before the 2000 peak, which is the main result of {cite:t}`PhillipsShiYu2015`. It also flags September 1928 to October 1929, ending with the crash, and January to September 1987, ending a month before the crash of October 1987. Other flagged episodes, in 1879-1880, 1917-1918, the late 1950s and 2021, are not usually described as bubbles; they show that the test responds to any sufficiently rapid and sustained rise in the ratio, whatever its cause. Three caveats limit what such tests can deliver. First, a rejection of the random-walk null is consistent with a rational bubble but also with a change in the discount rate or in expected dividend growth, which the test does not model: the price-dividend ratio fell over the twentieth century partly because firms replaced dividends with share repurchases. Second, the test detects an episode once it is under way; it cannot say when it will end. Third, the critical values depend on the minimum window and on the treatment of multiple testing across dates; a conservative choice reduces false alarms but delays detection.
+
+The same test can be applied to the Nasdaq index itself, in logs.
+
+#%% code
+m = np.log(nq.resample("ME").last().loc[:"2024-12"])
+bn = bubbles.bsadf(m.values)
+bn.index = m.index[1:]
+cvn = bubbles.critical_values(len(m), reps=499, seed=2)
+cvn95 = pd.Series(cvn["bsadf"][0.95], index=bn.index)
+ep_n = bubbles.episodes(bn > cvn95, min_length=3)
+print(f"Nasdaq: GSADF = {np.nanmax(bn):.2f}; 95% critical value {cvn['gsadf'][0.95]:.2f}")
+print("Episodes:", [(f"{s:%b %Y}", f"{e:%b %Y}") for s, e in ep_n])
+
+fig, ax = plt.subplots()
+ax.plot(bn.index, bn, color=plotting.PALETTE[0], lw=1, label="BSADF, log Nasdaq")
+ax.plot(cvn95.index, cvn95, color=plotting.PALETTE[1], lw=1, label="95% critical value")
+plotting.shade(ax, ep_n)
+ax.legend(loc="upper left")
+ax.set_title("Date-stamping explosive behaviour in the Nasdaq Composite, 1971-2024")
+plt.show()
+
+#%% md
+Applied to the Nasdaq index, the test flags August 1996 to January 2001, and also 2020-2022 and 2024, the periods of the pandemic technology rally and of the boom in stocks associated with artificial intelligence (Session 15). Whether these later episodes are bubbles is exactly the question the test cannot answer on its own: it shows that prices grew faster than a random walk with drift would allow, not why.
+
+#%% md
+## 4. Why no banking crisis?
+
+The dot-com collapse destroyed more wealth than the fall in U.S. house prices did in 2006-2009, measured in dollars of market value. Yet the recession of 2001, which lasted from March to November according to the NBER, was one of the mildest of the postwar period, and no bank failed because of it. The difference lies in who held the assets and how they were financed. Technology stocks were held mainly by households, mutual funds and pension funds, with little leverage; their losses reduced wealth and consumption, but did not impair the capital of banks or force fire sales by leveraged intermediaries. Housing, by contrast, was financed with mortgages held by banks and by leveraged investors in securitised products (Session 9).
+
+{cite:t}`JordaSchularickTaylor2015` make the point systematically with 140 years of data for 17 advanced economies. Equity-price booms that end in busts are followed by mild recessions; housing-price booms financed by credit are followed by deep recessions and slow recoveries; and the combination of a credit boom and a house-price boom is the most dangerous configuration. "Leveraged bubbles", not bubbles as such, are the threat to financial stability. This conclusion shapes the focus of macroprudential policy on credit and real estate (Session 17).
+
+The dot-com bust did reveal corporate fraud and conflicts of interest. Enron filed for bankruptcy in December 2001 after hiding debt in off-balance-sheet entities, and WorldCom in July 2002 after inflating its earnings through accounting fraud; their auditor, Arthur Andersen, collapsed. Investigations by the New York Attorney General revealed that analysts at major investment banks had published favourable research on firms whose investment-banking business they sought. The Sarbanes-Oxley Act of July 2002 strengthened auditing and internal-control requirements, and the Global Analyst Research Settlement of 2003 separated research from investment banking at the largest firms.
+
+## 5. Monetary policy and asset prices
+
+### 5.1 Lean or clean?
+
+Should a central bank raise interest rates to deflate an asset-price boom? Before 2008 the dominant view, associated with Greenspan and with {cite:t}`BernankeGertler1999`, was that it should not. Bubbles are hard to identify in real time; interest rates are a blunt tool that would damage the rest of the economy before deflating a bubble; and the central bank can instead "clean up" after a collapse by easing aggressively. The dot-com experience seemed to support this view: the Federal Reserve cut its policy rate from 6.5 percent in January 2001 to 1.75 percent by December 2001 and 1 percent by June 2003, and the recession was mild.
+
+Economists at the BIS, notably {cite:t}`BorioLowe2002`, argued for "leaning against the wind": financial imbalances build up gradually and are visible in the joint behaviour of credit and asset prices, and a policy that only cleans up afterwards encourages risk-taking by creating an asymmetric "Greenspan put", the expectation that the central bank will support asset prices in a downturn but not restrain them in a boom. The global financial crisis shifted the debate towards the BIS position, but mainly in favour of macroprudential tools rather than interest rates. {cite:t}`Svensson2017` argues that the costs of leaning with interest rates (higher unemployment in the near term) exceed the benefits (a lower probability of crisis), while others contest his calibration of the costs of crises.
+
+### 5.2 Was policy too loose after 2001?
+
+{cite:t}`Taylor2007` argued that the Federal Reserve kept rates far below the level implied by the Taylor rule in 2002-2005 and that this deviation fuelled the housing boom. The Taylor rule sets the policy rate as
+
+$$
+i_t = r^* + \pi_t + 0.5\,(\pi_t - \pi^*) + 0.5\,(y_t - y^*_t),
+$$
+
+with an equilibrium real rate $r^* = 2$, an inflation target $\pi^* = 2$, inflation $\pi$ measured here by core PCE prices over twelve months and the output gap $y - y^*$ from the Congressional Budget Office's estimate of potential output.
+
+#%% code
+f = data.fred(["GDPC1", "GDPPOT", "PCEPILFE", "FEDFUNDS"])
+q = pd.DataFrame({"gap": (f["GDPC1"] / f["GDPPOT"] - 1) * 100}).dropna()
+core = f["PCEPILFE"].dropna()
+q["inflation"] = ((core / core.shift(12) - 1) * 100).resample("QS").mean()
+q["fed_funds"] = f["FEDFUNDS"].dropna().resample("QS").mean()
+q["taylor"] = 2 + q["inflation"] + 0.5 * (q["inflation"] - 2) + 0.5 * q["gap"]
+w = q.loc["1990":"2008"]
+
+fig, ax = plt.subplots()
+ax.plot(w.index, w["fed_funds"], color=plotting.PALETTE[0], label="Federal funds rate")
+ax.plot(w.index, w["taylor"], color=plotting.PALETTE[1], label="Taylor (1993) rule, current-vintage data")
+ax.fill_between(w.index, w["fed_funds"], w["taylor"], where=w["fed_funds"] < w["taylor"],
+                color=plotting.PALETTE[1], alpha=0.15, lw=0)
+ax.set_ylabel("Percent")
+ax.set_title("The federal funds rate and a Taylor-rule benchmark, 1990-2008")
+ax.legend(loc="upper right")
+plotting.source_note(fig, "Sources: BEA, CBO and Federal Reserve via FRED; author's calculations.")
+plt.show()
+print("Average gap (Taylor rule minus fed funds), 2002-2005:", round((w["taylor"] - w["fed_funds"]).loc["2002":"2005"].mean(), 2), "pp")
+
+#%% md
+With current data, the rule prescribes rates about 1.5 to 3 percentage points above the actual federal funds rate in 2003-2005. The comparison is sensitive to choices that were contested at the time. The output gap and inflation in real time differed from today's revised estimates {cite:p}`Orphanides2001`; the Federal Reserve was concerned in 2003 about the risk of deflation, which justified a lower rate as insurance; and other countries with housing booms, such as the United Kingdom, Spain and Ireland, had different monetary policies. {cite:t}`Bernanke2010` argued that the timing and the cross-country pattern of house-price increases are hard to reconcile with monetary policy as the main cause, and pointed to the deterioration of mortgage underwriting instead. Session 9 examines this evidence.
+
+## 6. Summary
+
+The dot-com boom combined a genuine technological displacement with valuations that violated the law of one price, sustained by short-sale constraints and by arbitrageurs who preferred to ride the boom. Recursive explosive-root tests such as GSADF can date-stamp the episode using data available at the time, but they cannot tell explosive bubbles from changes in fundamentals or predict the timing of the collapse. Because technology stocks were held without much leverage, the crash destroyed wealth without disrupting credit, and the recession was mild. The monetary easing that followed, and the debate about whether policy should lean against asset prices, lead directly to the housing boom of Session 9.
+
+## Exercises
+
+:::{exercise} Sensitivity of the bubble test
+:label: ex-8-1
+Re-run the GSADF test on the S&P price-dividend ratio with minimum windows of 36 and 120 months (set `r0 = 36 / T` and `r0 = 120 / T`, recomputing the critical values each time with `reps=99` to save time). How do the dates of the 1990s episode change? Repeat with the log of the real price index (`price / cpi`) instead of the price-dividend ratio, and explain why the results differ.
+:::
+
+:::{solution} ex-8-1
+:class: dropdown
+```python
+for r0 in [36 / T, 120 / T]:
+    bb = bubbles.bsadf(pdr.values, r0=r0); bb.index = pdr.index[1:]
+    c = bubbles.critical_values(T, r0=r0, reps=99, seed=3)
+    print(round(r0 * T), [(f"{s:%Y-%m}", f"{e:%Y-%m}") for s, e in
+                          bubbles.episodes(bb > pd.Series(c["bsadf"][0.95], index=bb.index), 6)])
+```
+A shorter minimum window detects shorter episodes and dates them earlier, at the cost of more false alarms. The real price contains the trend growth of dividends, so explosiveness in the price may reflect dividend growth rather than a bubble; the price-dividend ratio removes that component.
+:::
+
+:::{exercise} Rule choices
+:label: ex-8-2
+Recompute the Taylor-rule benchmark with headline CPI inflation (`CPIAUCSL`) instead of core PCE, and with a coefficient of 1 on the output gap (the "balanced-approach" rule). How does the average gap in 2002-2005 change? What does the exercise imply for statements that policy was "too loose"?
+:::
+
+:::{solution} ex-8-2
+:class: dropdown
+```python
+cpi = data.fred("CPIAUCSL")["CPIAUCSL"]
+q["cpi_infl"] = ((cpi / cpi.shift(12) - 1) * 100).resample("QS").mean()
+q["taylor_cpi"] = 2 + q.cpi_infl + 0.5 * (q.cpi_infl - 2) + 0.5 * q.gap
+q["balanced"] = 2 + q.inflation + 0.5 * (q.inflation - 2) + 1.0 * q.gap
+(q[["taylor", "taylor_cpi", "balanced"]].sub(q.fed_funds, axis=0)).loc["2002":"2005"].mean()
+```
+Headline CPI inflation was higher than core PCE in this period, which widens the gap; a larger weight on the negative output gap of 2002-2003 narrows it. The size of the deviation depends on choices the rule itself does not settle.
+:::
+
+:::{exercise} Leveraged and unleveraged bubbles
+:label: ex-8-3
+Using the JST database, identify for each country the years in which real equity prices (`eq_capgain` cumulated and deflated by `cpi`) and real house prices (`hpnom / cpi`) are more than one standard deviation above their country-specific trend, and compare the average change in real GDP per capita over the following five years for equity booms and housing booms. Relate your results to {cite:t}`JordaSchularickTaylor2015`.
+:::
+
+:::{solution} ex-8-3
+:class: dropdown
+A simple implementation detrends the log real price of each asset with an HP filter (lambda = 100, annual data, `crisislab.filters.hp_filter`), flags years with a deviation above one standard deviation, and computes forward five-year GDP growth with `lp.event_paths`. Housing booms are followed by weaker growth than equity booms on average, and booms accompanied by strong credit growth by the weakest growth, in line with the "leveraged bubbles" result.
+:::

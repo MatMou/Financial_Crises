@@ -1,0 +1,219 @@
+#%% md
+# Session 11. The global financial crisis III: the policy response and its legacy
+
+The response to the crisis of 2007-2009 was the largest peacetime intervention in financial markets in history. Central banks lent to banks, dealers, money-market funds and commercial-paper issuers, and to each other; governments guaranteed bank debt and money-market funds, injected capital into banks and took over the largest insurer and the mortgage agencies; interest rates were cut to zero and central banks bought trillions of dollars of bonds; and fiscal stimulus was coordinated across the G20. Then the rules changed: Basel III, the Dodd-Frank Act and a new apparatus of stress tests and resolution regimes. This session evaluates each element, asks whether the response prevented a second Great Depression, and examines why the recovery was nonetheless slow.
+
+**Learning objectives.** After this session you should be able to:
+
+1. classify the emergency interventions of 2007-2009 by the function they served (liquidity, guarantees, capital, market-making) and relate them to Bagehot's principles;
+2. read the Federal Reserve's balance sheet and explain how its composition changed;
+3. estimate the announcement effects of quantitative easing on bond yields and discuss the channels through which asset purchases work;
+4. summarise the evidence on bank recapitalisation, stress tests and fiscal stimulus;
+5. describe the main elements of Basel III and the Dodd-Frank Act;
+6. compare the post-2008 recovery with that of the Great Depression and assess the evidence of permanent output losses.
+
+**Key readings.** {cite:t}`Bernanke2015`, chapters 13-20 (or {cite:t}`Bernanke2022`, chapter 4); {cite:t}`GagnonRaskinRemacheSack2011`; {cite:t}`KrishnamurthyVissingJorgensen2011`; {cite:t}`VeronesiZingales2010`; {cite:t}`FernaldHallStockWatson2017`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.1f}".format
+
+#%% md
+## 1. The lender of last resort, extended
+
+The Federal Reserve responded to the crisis in stages that followed the migration of the run through the financial system. It first lowered the cost of borrowing at the discount window (August 2007), then created the **Term Auction Facility** (December 2007), which auctioned discount-window credit anonymously to reduce the stigma that deterred banks from borrowing. As dealers lost funding, it created the **Term Securities Lending Facility**, which lent Treasuries against less liquid collateral, and the **Primary Dealer Credit Facility** (March 2008), which opened the discount window to investment banks for the first time since the 1930s, under the emergency authority of Section 13(3) of the Federal Reserve Act. After Lehman's failure, it lent against asset-backed commercial paper bought by banks from money-market funds (AMLF), bought commercial paper directly from issuers (**Commercial Paper Funding Facility**, October 2008) and lent to investors in asset-backed securities (TALF). It also provided dollars to other central banks through **swap lines**, which reached almost 600 billion dollars at the end of 2008, so that they could lend dollars to their own banks.
+
+In Bagehot's terms (Session 4), the Federal Reserve lent freely, against an increasingly wide range of collateral, but not at a penalty rate: penalty rates were seen as aggravating stigma. It also went beyond lending to banks, acting as what has been called a "market maker of last resort" for securities markets whose dealers could no longer intermediate. The evidence suggests that the facilities worked where they addressed liquidity: {cite:t}`GoldbergKennedyMiu2011` find that swap-line auctions lowered dollar funding costs abroad, and the CPFF stabilised commercial-paper rates. Their limits appeared where the problem was solvency, which only capital could address.
+
+#%% code
+fb = data.fred(["WALCL", "TREAST", "WSHOMCB", "SWPT"]).dropna().loc["2007":"2016"] / 1e6   # trillions
+comp = pd.DataFrame({
+    "Treasury securities": fb["TREAST"],
+    "Mortgage-backed securities": fb["WSHOMCB"],
+    "Central bank liquidity swaps": fb["SWPT"],
+})
+comp["Lending facilities and other assets"] = fb["WALCL"] - comp.sum(axis=1)
+
+fig, ax = plt.subplots()
+ax.stackplot(comp.index, comp.T.values, labels=comp.columns, colors=plotting.PALETTE[:4], alpha=0.9,
+             edgecolor="white", linewidth=0.3)
+plotting.mark_events(ax, {"2008-09-15": "Lehman", "2008-11-25": "QE1", "2010-11-03": "QE2",
+                          "2012-09-13": "QE3", "2014-10-29": "End of QE3"}, y=0.97)
+ax.set_ylabel("Trillions of dollars")
+ax.set_title("Assets of the Federal Reserve, 2007-2016")
+ax.legend(loc="upper left", bbox_to_anchor=(0, 0.8), fontsize=8)
+plotting.source_note(fig, "Source: Federal Reserve H.4.1 via FRED (weekly, Wednesday levels).")
+plt.show()
+print(comp.resample("YE").last().loc[["2007-12-31", "2008-12-31", "2014-12-31"]].round(2))
+
+#%% md
+The figure shows two distinct phases. In late 2008 the balance sheet more than doubled within weeks, almost entirely through lending facilities and swap lines; these shrank in 2009 as markets recovered and the facilities' terms, set above normal market rates, made them unattractive. From 2009 the balance sheet grew again, this time through purchases of mortgage-backed securities and Treasuries, reaching about 4.5 trillion dollars at the end of the third purchase programme in 2014. The first phase was lending of last resort; the second was monetary policy at the zero lower bound.
+
+## 2. Guarantees, capital and stress tests
+
+Liquidity cannot save an insolvent institution, and by October 2008 the market doubted the solvency of many large banks. Governments then turned to guarantees and capital.
+
+**Guarantees.** On 19 September 2008 the U.S. Treasury guaranteed money-market fund shares. Ireland guaranteed almost all liabilities of its domestic banks on 30 September, which drew deposits from other countries and forced others to follow. The FDIC's Temporary Liquidity Guarantee Program guaranteed newly issued senior bank debt and all non-interest-bearing transaction accounts. Guarantees stop runs at little immediate cost, but they transfer risk to the state, with consequences that Session 12 shows for Ireland.
+
+**Capital.** The Emergency Economic Stabilization Act of 3 October 2008 authorised the Treasury to spend up to 700 billion dollars through the Troubled Asset Relief Program (TARP), initially to buy troubled assets. The plan changed within two weeks: following the British recapitalisation plan of 8 October, the Treasury announced on 14 October that it would inject capital into banks by buying preferred shares; the nine largest banks were required to participate, so that participation would not signal weakness. The Capital Purchase Program eventually invested about 205 billion dollars in more than 700 institutions. {cite:t}`VeronesiZingales2010` estimate from bond and CDS prices that the announcement of 13-14 October increased the value of the banks' debt and equity by about 130 billion dollars net of the cost to taxpayers, mostly by reducing the probability of bankruptcy: most of the gain went to bondholders. The event study of Session 10 shows the largest positive abnormal return of the crisis for bank stocks on 14 October.
+
+**Stress tests.** In February 2009 the Federal Reserve announced the Supervisory Capital Assessment Program, which tested the 19 largest bank holding companies against an adverse macroeconomic scenario and required those with a shortfall to raise capital, with a public backstop if they could not raise it privately. The results, published on 7 May 2009, found that ten banks needed about 75 billion dollars of additional capital. The credibility of the exercise came from the backstop, which removed the tail risk that the market had been pricing, and from the disclosure of bank-by-bank results. Stress tests have since become a permanent instrument of supervision in the United States and Europe; their design, and the trade-off between transparency and the risk of triggering runs on banks that fail, is discussed in Session 17.
+
+## 3. Monetary policy at the zero lower bound
+
+The FOMC cut its target from 5.25 percent in September 2007 to a range of 0 to 0.25 percent on 16 December 2008. With the policy rate at its lower bound, the Federal Reserve used two tools.
+
+**Large-scale asset purchases (quantitative easing).** On 25 November 2008 it announced purchases of up to 500 billion dollars of agency mortgage-backed securities and 100 billion of agency debt; on 18 March 2009 it expanded the programme to a total of 1.25 trillion of MBS, 200 billion of agency debt and 300 billion of Treasuries (QE1). QE2 (November 2010) added 600 billion of Treasuries, the Maturity Extension Program of 2011 ("Operation Twist") sold short-term Treasuries to buy long-term ones, and QE3 (September 2012) bought MBS and Treasuries at a monthly pace without a fixed end date. The Bank of England began purchases in March 2009; the ECB, constrained by its mandate and by the structure of the euro area, began large-scale purchases of government bonds only in 2015 (Session 12).
+
+**Forward guidance.** The FOMC stated in December 2008 that rates were likely to remain exceptionally low "for some time", then in August 2011 "at least through mid-2013", and from December 2012 linked the first rate increase to thresholds for unemployment (6.5 percent) and inflation.
+
+Asset purchases are thought to work through several channels {cite:p}`KrishnamurthyVissingJorgensen2011`: a **portfolio-balance** channel, in which removing duration and prepayment risk from the market lowers the term premia investors require; a **signalling** channel, in which purchases make the commitment to low future policy rates more credible; and a **liquidity** channel, in which purchases restore functioning in dysfunctional markets. {cite:t}`GagnonRaskinRemacheSack2011` measure the effect of QE1 with an event study of announcement days. The next cell repeats their exercise for five key announcements, using daily changes in the 10-year and 2-year Treasury yields and in Moody's Baa corporate yield.
+
+#%% code
+y = data.fred(["DGS10", "DGS2", "DBAA"]).dropna()
+dy = y.diff() * 100   # basis points
+qe1 = {"2008-11-25": "Initial LSAP announcement", "2008-12-01": "Chairman's speech mentions Treasury purchases",
+       "2008-12-16": "FOMC statement: zero rates, purchases may expand",
+       "2009-01-28": "FOMC statement: ready to expand purchases", "2009-03-18": "FOMC expands purchases to 1.75 trillion"}
+tab = dy.loc[list(qe1)].copy()
+tab.index = [f"{d}  {lab}" for d, lab in qe1.items()]
+tab.loc["Sum over the five days"] = tab.sum()
+print("One-day changes in yields (basis points)")
+tab.round(0)
+
+#%% code
+# How unusual are these moves? Compare with the distribution of daily changes in 2008-2009.
+sd = dy.loc["2008-07":"2009-06"].std()
+print("Standard deviation of daily changes, Jul 2008 - Jun 2009 (bp):", sd.round(1).to_dict())
+print("Sum over five days divided by sd x sqrt(5):", (tab.loc["Sum over the five days"] / (sd * np.sqrt(5))).round(1).to_dict())
+
+#%% md
+Over the five announcement days, the 10-year Treasury yield fell by about 100 basis points, about four and a half standard deviations of a five-day change even in this volatile period, and the Baa corporate yield by about 50 basis points. The 18 March 2009 announcement alone lowered the 10-year yield by about half a percentage point, one of the largest one-day declines on record. These magnitudes are close to those of {cite:t}`GagnonRaskinRemacheSack2011`. Event studies identify announcement effects under the assumption that nothing else moved yields on those days; whether the effects persisted is harder to establish, and later programmes, which were better anticipated, had smaller announcement effects. {cite:t}`KrishnamurthyVissingJorgensen2011` find that QE1 had large effects on MBS yields, consistent with the purchases relieving a specific shortage of MBS demand, while QE2's effects worked mostly through signalling.
+
+## 4. Fiscal policy
+
+Automatic stabilisers did most of the fiscal work: falling tax revenue and rising transfers widened the U.S. federal deficit to about 10 percent of GDP in 2009. Discretionary stimulus added to it. The American Recovery and Reinvestment Act of February 2009 provided about 800 billion dollars of tax cuts, transfers to states and spending over several years; China announced a stimulus of 4 trillion yuan in November 2008; and the G20 summit in London in April 2009 coordinated stimulus and tripled the IMF's lending resources.
+
+Estimating the effect of stimulus is difficult because it responds to the state of the economy. Cross-sectional studies exploit differences in spending across U.S. states that were unrelated to local conditions, such as formula-based Medicaid transfers. {cite:t}`ChodorowReich2019` reviews this literature and concludes that a cross-sectional multiplier of about 1.8 is a reasonable central estimate, which, under assumptions about the national response of monetary policy and taxes, corresponds to a national multiplier of at least 1.7 when monetary policy is at the zero lower bound. Critics note that cross-sectional multipliers capture transfers from the rest of the country and do not account for future tax burdens. The turn to fiscal consolidation from 2010, in the United States and especially in Europe, is discussed in Sessions 3 and 12.
+
+## 5. Regulatory reform
+
+**Basel III**, agreed by the Basel Committee in 2010 and phased in through 2019 (with the final package, sometimes called "Basel IV", agreed in 2017 and still being implemented), raised both the quantity and the quality of bank capital. The minimum ratio of common equity Tier 1 capital to risk-weighted assets rose from an effective 2 percent to 4.5 percent, plus a capital conservation buffer of 2.5 percent, a countercyclical buffer of up to 2.5 percent (Session 17) and surcharges for global systemically important banks. A non-risk-based leverage ratio of at least 3 percent of total exposures acts as a backstop to risk weights. Two liquidity requirements were added: the Liquidity Coverage Ratio requires banks to hold high-quality liquid assets sufficient to cover net outflows over a 30-day stress scenario, and the Net Stable Funding Ratio limits the funding of long-term assets with short-term liabilities.
+
+**The Dodd-Frank Act** of July 2010 created the Financial Stability Oversight Council, with the power to designate non-bank financial institutions for supervision by the Federal Reserve; an Orderly Liquidation Authority to resolve failing financial firms outside bankruptcy; annual stress tests for large banks; the Volcker rule, which restricts proprietary trading by banks; mandatory central clearing of standardised derivatives; and the Consumer Financial Protection Bureau. It also restricted the Fed's emergency lending authority to broad-based programmes, ruling out loans to individual firms such as the one made to AIG. Money-market fund reforms in 2010, 2014 and 2023 tightened liquidity requirements and introduced floating values for institutional prime funds.
+
+Whether these reforms made the system safe is debated. Large banks hold much more and better capital than before 2008; {cite:t}`AdmatiHellwig2013` argue that equity requirements remain far too low, while banks argue that higher requirements push activity into less regulated non-banks. The bank failures of 2023 (Session 13) tested the reforms, and revealed gaps in the supervision of mid-sized banks.
+
+## 6. Did the response prevent a depression?
+
+The next figure compares U.S. industrial production after the peaks of July 1929 and December 2007, the comparison popularised by {cite:t}`EichengreenORourke2010` for world output.
+
+#%% code
+ip = data.fred("INDPRO")["INDPRO"].dropna()
+def path(start, months=72):
+    s = ip.loc[start:].iloc[:months + 1]
+    return pd.Series(s.values / s.iloc[0] * 100, index=range(len(s)))
+fig, ax = plt.subplots()
+ax.plot(path("1929-07-01"), color=plotting.PALETTE[1], label="From July 1929")
+ax.plot(path("2007-12-01"), color=plotting.PALETTE[0], label="From December 2007")
+ax.axhline(100, color=plotting.TEXT2, lw=0.8)
+ax.set_xlabel("Months after the business-cycle peak")
+ax.set_ylabel("Industrial production, peak = 100")
+ax.set_title("Two contractions: U.S. industrial production after 1929 and after 2007")
+ax.legend(loc="lower left")
+plotting.source_note(fig, "Source: Federal Reserve G.17 via FRED.")
+plt.show()
+print(f"Largest decline: 1929-1932 {path('1929-07-01').min() - 100:.0f}%, 2007-2009 {path('2007-12-01').min() - 100:.0f}%")
+
+#%% md
+The contraction that began in 1929 was faster from the start, and production kept falling until mid-1932, by more than half in total, whereas in 2009 it stabilised in June after a fall of about 17 percent and then recovered steadily. The comparison cannot by itself attribute the difference to policy, since the shocks differed, but the policies that distinguished 2008 from 1930 are exactly those identified in Session 5 as the main failures of the 1930s: the central bank prevented a collapse of the money stock and of the banking system, deposit insurance and guarantees prevented runs on banks, and fiscal policy was expansionary. Model-based counterfactuals attribute large effects to the combined response, but such estimates depend heavily on the model.
+
+### A slow recovery
+
+Avoiding a depression did not prevent a long slump. The next cell compares U.S. real GDP with the trend it followed from 1990 to 2007.
+
+#%% code
+g = data.fred("GDPC1")["GDPC1"].dropna()
+lg = np.log(g)
+fit = lg.loc["1990":"2007-10"]
+tt = np.arange(len(lg))
+b = np.polyfit(tt[(lg.index >= "1990") & (lg.index <= "2007-10-01")], fit.values, 1)
+trend = pd.Series(np.exp(np.polyval(b, tt)), index=lg.index)
+fig, ax = plt.subplots()
+ax.plot(g.loc["2000":"2019"], color=plotting.PALETTE[0], label="Real GDP")
+ax.plot(trend.loc["2000":"2019"], color=plotting.TEXT2, ls="--", lw=1.2, label="1990-2007 log-linear trend")
+ax.set_ylabel("Billions of chained 2017 dollars")
+ax.set_title("U.S. real GDP and its pre-crisis trend")
+ax.legend(loc="upper left")
+plt.show()
+print(f"Gap to the pre-crisis trend: 2009Q2 {g.loc['2009-04-01'] / trend.loc['2009-04-01'] - 1:.1%}, "
+      f"2014Q4 {g.loc['2014-10-01'] / trend.loc['2014-10-01'] - 1:.1%}, 2019Q4 {g.loc['2019-10-01'] / trend.loc['2019-10-01'] - 1:.1%}")
+
+#%% md
+U.S. GDP never returned to its pre-crisis trend: the gap kept widening through the expansion of the 2010s. This pattern, found in most advanced economies after 2008 and in many earlier crises {cite:p}`CerraSaxena2008`, has three interpretations. The crisis may have caused **hysteresis**, permanently lowering potential output through lower investment, skill loss among the long-term unemployed and reduced innovation {cite:p}`Ball2014`. The pre-crisis trend may have been **inflated** by the boom, so that part of the gap is the unwinding of an unsustainable level of output. Or potential growth may have **slowed for other reasons**, such as demographics and the fading of the productivity gains of the IT revolution: {cite:t}`FernaldHallStockWatson2017` attribute most of the slow recovery of output to slow growth in total factor productivity and to declining labour-force participation, trends that, in their view, started before the crisis. The interpretation matters for policy: if the losses are hysteresis, a stronger demand response could have prevented part of them.
+
+## 7. Summary
+
+Central banks extended lending of last resort to dealers, money-market funds, commercial paper and other central banks, and the Federal Reserve's balance sheet more than doubled within weeks. Liquidity support was followed by guarantees and capital injections, which the market valued highly, and by credible stress tests with a public backstop. At the zero lower bound, asset purchases and forward guidance lowered long-term yields, with large announcement effects for QE1. Fiscal stimulus was substantial and multipliers at the zero lower bound were probably above one. Basel III and Dodd-Frank raised capital and liquidity requirements and created resolution and macroprudential frameworks. The response prevented a repeat of the 1930s, but the recovery was slow and output never returned to its pre-crisis trend.
+
+## Exercises
+
+:::{exercise} QE2 and QE3 announcement effects
+:label: ex-11-1
+Repeat the event study for the main announcements of QE2 (27 August 2010, Jackson Hole speech; 3 November 2010, FOMC decision) and QE3 (13 September 2012). Compare the effects with QE1 and explain the difference. Why might an event study understate the effect of anticipated purchases?
+:::
+
+:::{solution} ex-11-1
+:class: dropdown
+```python
+dy.loc[["2010-08-27", "2010-11-03", "2012-09-13"]].round(0)
+```
+The changes are small, and the 10-year yield even rose on some of these days. QE2 had been widely anticipated after the summer of 2010, so its effect was priced before the announcements; an event study captures only the surprise component. Market conditions also differed: in 2008-2009 purchases relieved dysfunctional markets, whereas in 2010-2012 they worked mainly through signalling.
+:::
+
+:::{exercise} Who gained from the capital injections?
+:label: ex-11-2
+Using the Kenneth French daily data, compute the abnormal return of the bank portfolio over 10-14 October 2008, and compare it with the abnormal return of the "Insur" (insurance) and "Fin" (other financial) portfolios. Discuss why, according to {cite:t}`VeronesiZingales2010`, the largest gains went to bondholders rather than shareholders.
+:::
+
+:::{solution} ex-11-2
+:class: dropdown
+```python
+ind = data.french(); fac = data.french_factors_daily()
+mkt = fac["Mkt-RF"] + fac["RF"]
+for col in ["Banks", "Insur", "Fin"]:
+    est = pd.concat([ind[col], mkt], axis=1).loc["2005":"2006"].dropna()
+    b_, a_ = np.polyfit(est.iloc[:, 1], est.iloc[:, 0], 1)
+    ar = (ind[col] - a_ - b_ * mkt).loc["2008-10-13":"2008-10-14"]
+    print(col, round(ar.sum(), 2))
+```
+Preferred shares bought by the Treasury diluted existing shareholders and carried dividends, while the reduction in default risk raised the value of debt. Shareholders of banks close to default gained from the option value of survival, but the bulk of the transfer went to creditors.
+:::
+
+:::{exercise} Trend uncertainty
+:label: ex-11-3
+Recompute the gap between U.S. real GDP and its pre-crisis trend using trends estimated on 1984-2007 and on 1995-2004. How sensitive is the estimated permanent loss? Which choice is more defensible, and why?
+:::
+
+:::{solution} ex-11-3
+:class: dropdown
+```python
+for a, b_ in [("1984", "2007-10"), ("1995", "2004-10")]:
+    m = (lg.index >= a) & (lg.index <= pd.Timestamp(b_))
+    coef = np.polyfit(tt[m], lg.values[m], 1)
+    tr = np.exp(np.polyval(coef, tt))
+    print(a, b_, f"{g.loc['2019-10-01'] / tr[lg.index.get_loc(pd.Timestamp('2019-10-01'))] - 1:.1%}")
+```
+A trend fitted on the late 1990s, a period of unusually fast productivity growth, implies a much larger gap. The choice of the trend embodies a view about what normal growth was, which is exactly what is in dispute between the hysteresis and the "inflated trend" interpretations.
+:::

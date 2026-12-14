@@ -1,0 +1,209 @@
+#%% md
+# Session 5. The Great Depression
+
+The Great Depression is the benchmark against which every later crisis has been measured, and the episode that shaped modern macroeconomics, banking regulation and the international monetary system. Between 1929 and 1933, U.S. real GDP per capita fell by almost 30 percent, industrial production by more than half and the price level by about a quarter, while unemployment rose from 3 to 25 percent. Similar contractions occurred in many other countries. This session documents the contraction, explains how the interwar gold standard transmitted and amplified it, compares the main explanations, and evaluates the policies that ended it and the institutions it left behind. Policymakers in 2008 drew explicitly on this literature: Ben Bernanke, who chaired the Federal Reserve during the global financial crisis, had made his academic reputation by studying the Depression.
+
+**Learning objectives.** After this session you should be able to:
+
+1. describe the macroeconomic and financial conditions of the 1920s and the sequence of events from the stock market crash of 1929 to the banking holiday of 1933;
+2. explain how the interwar gold standard transmitted deflation and why early exit from gold was followed by earlier recovery;
+3. compare the monetary, credit-channel and aggregate-demand explanations of the Depression and the evidence for each;
+4. evaluate the policy responses of 1933-1937, including the recession of 1937-1938;
+5. explain the regulatory legacy of the Depression and its later dismantling.
+
+**Key readings.** {cite:t}`FriedmanSchwartz1963`, chapter 7; {cite:t}`Bernanke1983`; {cite:t}`EichengreenSachs1985`; {cite:t}`Eichengreen1992`; {cite:t}`Romer1992`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.1f}".format
+
+#%% md
+## 1. The scale of the contraction
+
+The next cell collects annual U.S. data from the JST database and monthly industrial production and corporate bond yields from FRED (the Federal Reserve's industrial production index and Moody's Aaa and Baa yields, all available from 1919).
+
+#%% code
+jst = data.jst()
+us = jst[jst.iso == "USA"].set_index("year")
+cols = {"rgdpbarro": "Real GDP per capita (index)", "cpi": "Consumer prices (index)",
+        "money": "Broad money (bn USD)", "unemp": "Unemployment rate (%)", "stir": "Short-term rate (%)"}
+tab = us.loc[[1929, 1933, 1937], list(cols)].rename(columns=cols).T
+tab["Change 1929-1933 (%)"] = (tab[1933] / tab[1929] - 1) * 100
+tab.loc["Unemployment rate (%)", "Change 1929-1933 (%)"] = np.nan
+tab
+
+#%% code
+fred = data.fred(["INDPRO", "BAA", "AAA"]).loc["1919":"1941"]
+ip = fred["INDPRO"]
+print(f"Industrial production: peak {ip.loc['1929'].idxmax():%B %Y}, trough {ip.loc['1929':'1934'].idxmin():%B %Y}, "
+      f"fall {ip.loc['1929':'1934'].min() / ip.loc['1929'].max() - 1:.1%}")
+
+fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.7))
+axes[0].plot(ip.index, ip / ip.loc["1929-07"].iloc[0] * 100, color=plotting.PALETTE[0])
+axes[0].set_title("Industrial production (July 1929 = 100)")
+spread = fred["BAA"] - fred["AAA"]
+axes[1].plot(spread.index, spread, color=plotting.PALETTE[1])
+axes[1].set_title("Baa minus Aaa corporate bond yield (pp)")
+for ax in axes:
+    plotting.shade(ax, [("1929-08-01", "1933-03-01"), ("1937-05-01", "1938-06-01")])
+plotting.source_note(fig, "Shaded: NBER recessions of 1929-33 and 1937-38. Source: Federal Reserve G.17 and Moody's via FRED.")
+plt.show()
+
+#%% md
+Industrial production fell by more than half between July 1929 and mid-1932, recovered quickly after March 1933, and fell again by about a third in 1937-1938. The spread between Baa and Aaa corporate bond yields, which measures the premium investors required for lending to riskier firms, rose from about 1 percentage point in 1929 to more than 5 points in 1932. {cite:t}`Bernanke1983` used this spread as an indicator of the cost of credit intermediation, which rose as banks failed (Section 4).
+
+## 2. From the 1920s boom to the banking holiday
+
+### 2.1 The interwar gold standard
+
+The classical gold standard was suspended during the First World War. Its reconstruction in the 1920s was fragile. Britain returned to gold in 1925 at the prewar parity, which overvalued sterling and forced deflationary pressure on its economy; France stabilised the franc in 1926-1928 at a rate that undervalued it, and the Banque de France accumulated gold on a large scale. The United States, which held a large share of the world's monetary gold, sterilised much of its gold inflows. Gold was therefore concentrated in two surplus countries that did not expand their money supplies in proportion, leaving deficit countries to adjust through deflation. Many countries also held reserves in sterling and dollars rather than gold (the gold-exchange standard), which made the system vulnerable to a scramble for gold when confidence in the reserve currencies weakened {cite:p}`Eichengreen1992`.
+
+### 2.2 The boom and the crash
+
+The U.S. economy expanded strongly in the 1920s, with rapid growth of electricity, automobiles and consumer durables financed by instalment credit. Stock prices roughly quadrupled between 1924 and September 1929, financed in part by brokers' loans. Concerned about speculation, the Federal Reserve tightened from 1928; {cite:t}`Hamilton1987` argues that this tightening, which also attracted gold from abroad and forced other countries to tighten, contributed to the downturn that began in the summer of 1929. The stock market crash of October 1929 (Black Thursday on 24 October, and the falls of 28 and 29 October) did not by itself cause the Depression, but {cite:t}`Romer1990` shows that the uncertainty it created led households to postpone purchases of durable goods, deepening the recession in 1930. The Dow Jones index eventually fell by almost 90 percent from its peak of September 1929 to July 1932.
+
+### 2.3 Banking panics
+
+What turned a severe recession into the Great Depression was the collapse of the banking system. {cite:t}`FriedmanSchwartz1963` identify a sequence of banking crises. The first, in November and December 1930, began with the failure of Caldwell and Company in Tennessee and spread through correspondent networks in the South; it included the failure of the Bank of United States in New York on 11 December. A second wave followed in the spring of 1931, and a third in the autumn of 1931, after Britain left the gold standard on 21 September and the Federal Reserve raised its discount rate sharply in October to defend the dollar against gold outflows. The final wave, in the winter of 1932-1933, led states to declare bank holidays one after another, until President Roosevelt closed all banks nationally on 6 March 1933, two days after his inauguration. Roughly 9,000 banks suspended operations between 1930 and 1933, out of about 25,000 in 1929.
+
+Whether these failures were panics or the consequence of insolvency is debated. {cite:t}`Wicker1996` argues that the 1930 crisis was regional, not national. {cite:t}`CalomirisMason2003` find that most failures can be explained by banks' fundamentals, with a role for pure panic mainly in specific episodes such as Chicago in June 1932. {cite:t}`RichardsonTroost2009` exploit a natural experiment: Mississippi was divided between two Federal Reserve districts, Atlanta, which lent freely to troubled banks, and St. Louis, which did not; bank failures were significantly lower in the Atlanta district, which shows that lender-of-last-resort policy could reduce failures.
+
+### 2.4 The international crisis of 1931
+
+The crisis became global in 1931. The Austrian bank Creditanstalt, the largest in the country, announced large losses in May 1931; the run that followed spread to Hungary and Germany. In Germany, a banking crisis and a currency crisis reinforced each other: the failure of the Danatbank on 13 July 1931 led to a bank holiday and to exchange controls that effectively ended convertibility {cite:p}`Schnabel2004`. Pressure then moved to sterling, and Britain left gold in September. Countries that remained on gold faced a sharper contraction, as the next section shows.
+
+## 3. The gold standard as a transmission mechanism
+
+{cite:t}`EichengreenSachs1985` and {cite:t}`Eichengreen1992` argue that the gold standard was the main mechanism through which the Depression spread and the main obstacle to recovery. A country on gold that lost reserves had to raise interest rates and contract credit, whatever its domestic situation. Once a country left gold, it could lower interest rates, expand the money supply and stop deflation. The prediction is that countries recovered when, and only when, they abandoned gold.
+
+The JST database contains a peg indicator for each country and year. We date each country's exit from gold as the first year in 1929-1937 in which it is coded as not pegged, after being pegged the year before. Ireland (pegged to sterling), Spain and Portugal (not on gold in the period) are excluded, and so is Germany, which imposed exchange controls in 1931 but did not devalue, a case {cite:t}`EichengreenSachs1985` also treat separately.
+
+#%% code
+p = jst[jst.year.between(1928, 1938)].pivot(index="year", columns="iso", values="peg")
+exit_year = {}
+for c in p.columns:
+    s = p[c]
+    for y in range(1929, 1938):
+        if s.get(y - 1) == 1 and s.get(y) == 0:
+            exit_year[c] = y
+            break
+for c in ["IRL", "ESP", "PRT", "DEU"]:
+    exit_year.pop(c, None)
+group = {c: ("Off gold by 1932" if y <= 1932 else "Off gold 1933-35" if y <= 1935 else "Gold bloc (off gold 1937)")
+         for c, y in exit_year.items()}
+print(pd.Series(exit_year).sort_values().to_dict())
+
+g = jst[jst.iso.isin(group) & jst.year.between(1929, 1937)].copy()
+g["idx"] = g.groupby("iso")["rgdpbarro"].transform(lambda s: s / s.iloc[0] * 100)
+g["group"] = g.iso.map(group)
+paths = g.groupby(["group", "year"])["idx"].mean().unstack(0)
+
+fig, ax = plt.subplots()
+order = ["Off gold by 1932", "Off gold 1933-35", "Gold bloc (off gold 1937)"]
+for lab, c in zip(order, plotting.PALETTE):
+    members = ", ".join(sorted(k for k, v in group.items() if v == lab))
+    ax.plot(paths.index, paths[lab], marker="o", ms=4, color=c, label=f"{lab}: {members}")
+ax.axhline(100, color=plotting.TEXT2, lw=0.8)
+ax.set_ylabel("Real GDP per capita, 1929 = 100 (group mean)")
+ax.set_title("Recovery and the timing of exit from the gold standard")
+ax.legend(loc="upper left", fontsize=8)
+plotting.source_note(fig, "Groups by the first year coded as unpegged in the JST peg indicator. Source: JST Macrohistory Database, R6.")
+plt.show()
+paths.round(1)
+
+#%% md
+Countries that left gold in 1931 or earlier (the sterling area, the Nordic countries, Japan, Canada and Australia) experienced a shorter and shallower contraction and had recovered their 1929 level of output per capita by the mid-1930s. The gold bloc of France, the Netherlands and Switzerland, which kept convertibility until 1936, stagnated until it devalued. The United States, Belgium and Italy are intermediate; the U.S. contraction was the deepest in the sample but recovery after March 1933 was fast. {cite:t}`Bernanke1995` shows that the same pattern holds for prices, money and industrial production in a broader sample, and that countries that stayed on gold also suffered more severe banking crises.
+
+The cross-country evidence does not prove that leaving gold caused recovery: countries could have left because they were already recovering, or for reasons correlated with recovery. Two arguments support a causal reading. Exit was usually forced by speculative attacks or political events rather than chosen in good times, and the mechanism is visible in the data: after exit, prices stopped falling, money supplies rose, and real interest rates fell. Session 12 returns to the same mechanism in the euro area, where exit was not an option.
+
+## 4. Competing explanations
+
+### 4.1 Money
+
+{cite:t}`FriedmanSchwartz1963` attribute the severity of the Depression to the collapse of the U.S. money stock, which fell by about a third between 1929 and 1933 in their monthly series, and to the failure of the Federal Reserve to prevent it. The decline did not come from a fall in the monetary base, which rose, but from a fall in the money multiplier: depositors withdrew cash from banks they no longer trusted, and banks raised their reserves to prepare for runs. In the JST annual data, U.S. broad money fell by about a quarter between 1929 and 1933 while narrow money, which includes currency, rose. In this account, the Fed could have offset the fall by expanding the base aggressively through open-market purchases, as it briefly did in the spring of 1932 under congressional pressure. Friedman and Schwartz attribute the failure to the death in 1928 of Benjamin Strong, Governor of the Federal Reserve Bank of New York, and to the decentralised structure of the System.
+
+### 4.2 Aggregate demand
+
+The Keynesian interpretation, associated with {cite:t}`Temin1976`, locates the cause in an autonomous fall in spending, particularly consumption and construction in 1930, rather than in money. Temin points out that short-term interest rates fell in 1930-1931, which is hard to reconcile with a monetary contraction driving the decline. The debate between these positions in the 1970s was inconclusive, partly because both interpretations focus on the United States and on the early phase of the contraction.
+
+### 4.3 The credit channel
+
+{cite:t}`Bernanke1983` proposed a third channel: bank failures destroyed information capital. Banks specialise in evaluating and monitoring borrowers such as small firms, farmers and households who cannot borrow in securities markets. When banks failed, and surviving banks became cautious, the cost of credit intermediation for these borrowers rose sharply, independently of the money stock. Bernanke showed that measures of bank failures and of the liabilities of failing businesses help explain output growth beyond what monetary variables explain. Combined with debt deflation {cite:p}`Fisher1933`, which raised the real burden of debts as prices fell, the credit channel explains why the contraction deepened and persisted. This analysis underlies the financial accelerator of Session 2 and the policy response to 2008.
+
+### 4.4 Synthesis
+
+The explanations are complementary rather than exclusive. A synthesis that most economic historians would accept has four elements: a tight monetary policy in 1928-1929 and the crash started a recession; banking panics turned it into a collapse of money and credit; debt deflation and the destruction of intermediation amplified it; and the gold standard spread it internationally and prevented a monetary response until countries abandoned gold.
+
+## 5. Policy responses and recovery
+
+The early policy response made matters worse. The Federal Reserve let the money supply fall, and in October 1931 raised interest rates to defend the gold parity. Fiscal policy was contractionary: the Revenue Act of 1932 raised taxes substantially to balance the budget. The Smoot-Hawley tariff of 1930 and foreign retaliation contributed to the collapse of world trade, although most estimates attribute only a modest part of the U.S. output decline to it. The Reconstruction Finance Corporation, created in January 1932, lent to banks and railroads, but the publication of the names of banks receiving loans from August 1932 stigmatised the recipients.
+
+The turning point came in March 1933. The national banking holiday, the Emergency Banking Act of 9 March, which allowed sound banks to reopen with the implicit backing of the government, and Roosevelt's radio address of 12 March restored confidence: currency flowed back into banks. In April 1933 the United States left the gold standard; the dollar was devalued, and the Gold Reserve Act of January 1934 fixed a new price of 35 dollars per ounce, against 20.67 before. {cite:t}`Romer1992` attributes most of the recovery of 1933-1937 to monetary expansion driven by the inflow of gold that followed devaluation and political instability in Europe, rather than to fiscal policy, whose deficits were small relative to the output gap. {cite:t}`Eggertsson2008` emphasises the change in expectations: by abandoning gold and announcing that prices would be raised, the administration ended expectations of deflation and lowered real interest rates.
+
+Recovery was interrupted in 1937-1938. The Federal Reserve doubled reserve requirements in three steps in 1936-1937, the Treasury sterilised gold inflows, and the federal deficit shrank sharply as the veterans' bonus of 1936 ended and social security taxes began. Industrial production fell by about a third, and unemployment rose from about 14 to 19 percent. The episode is a standard warning against premature tightening and was cited frequently in the debates of 2010-2012 about the withdrawal of stimulus.
+
+## 6. The institutional legacy
+
+The Depression produced the regulatory architecture that governed finance for half a century. The **Banking Act of 1933** (the Glass-Steagall Act) separated commercial from investment banking, created the Federal Deposit Insurance Corporation, and authorised ceilings on deposit interest rates (Regulation Q). The **Securities Act of 1933** and the **Securities Exchange Act of 1934** imposed disclosure requirements and created the Securities and Exchange Commission. The **Banking Act of 1935** centralised monetary policy in the Board of Governors and the Federal Open Market Committee. Internationally, the experience of competitive devaluation and capital flight shaped the Bretton Woods agreements of 1944 (Session 6).
+
+Deposit insurance was the most consequential reform: bank runs on insured deposits largely disappeared in the United States after 1934. The other pillars were removed gradually. Interest-rate ceilings were phased out between 1980 and 1986, and the separation of commercial and investment banking was repealed in 1999 by the Gramm-Leach-Bliley Act. Whether the removal of these constraints contributed to the crises that followed is examined in Sessions 6 and 9.
+
+## 7. Summary
+
+The Great Depression combined a severe initial recession with banking panics, a collapse of money and credit, debt deflation and the international transmission of deflation through the gold standard. Countries that left gold earlier recovered earlier. The monetary, aggregate-demand and credit-channel explanations each capture part of the episode. The policy response failed until 1933, when the end of the banking panic and of the gold standard allowed recovery, which was interrupted by premature tightening in 1937. The Depression left behind deposit insurance, the separation of banking activities, securities regulation and a new international monetary order.
+
+## Exercises
+
+:::{exercise} Money and prices across regimes
+:label: ex-5-1
+For each exit group, compute the average change in log consumer prices (`cpi`) and broad money (`money`) between 1929 and 1932 and between 1932 and 1936. Does the evidence fit the mechanism proposed by Eichengreen and Sachs?
+:::
+
+:::{solution} ex-5-1
+:class: dropdown
+```python
+h = jst[jst.iso.isin(group) & jst.year.isin([1929, 1932, 1936])].copy()
+h["group"] = h.iso.map(group)
+w = h.pivot_table(index=["group", "iso"], columns="year", values=["cpi", "money"])
+out = pd.DataFrame({f"{v} {a}-{b}": 100 * np.log(w[(v, b)] / w[(v, a)])
+                    for v in ["cpi", "money"] for a, b in [(1929, 1932), (1932, 1936)]})
+out.groupby(level=0).mean().round(1)
+```
+Countries that left gold early stopped deflating and expanded money after exit; the gold bloc kept deflating until 1936.
+:::
+
+:::{exercise} The credit spread as a measure of financial stress
+:label: ex-5-2
+Compute the monthly correlation between the Baa-Aaa spread and the twelve-month growth rate of industrial production from 1920 to 1940. Does the spread lead or lag industrial production? Compute the correlation between the spread at month $t$ and production growth at $t + k$ for $k$ from -12 to 12.
+:::
+
+:::{solution} ex-5-2
+:class: dropdown
+```python
+g12 = np.log(ip).diff(12) * 100
+cc = {k: spread.loc["1920":"1940"].corr(g12.shift(-k).loc["1920":"1940"]) for k in range(-12, 13)}
+pd.Series(cc).plot(marker="o"); plt.xlabel("k (months)"); plt.show()
+```
+The correlation is strongly negative and largest in absolute value at short positive leads, so the spread tends to move ahead of production. This is consistent with Bernanke's interpretation but does not establish causality: both respond to expected defaults.
+:::
+
+:::{exercise} 1937 and 2010
+:label: ex-5-3
+In a short memo (500 words), compare the policy decisions behind the 1937-1938 recession with the fiscal and monetary decisions of 2010-2011 in the United States and the euro area. Use at least two sources from the course bibliography.
+:::
+
+:::{solution} ex-5-3
+:class: dropdown
+A good answer identifies the three tightening steps of 1936-1937 (reserve requirements, gold sterilisation, fiscal contraction) and compares them with the fiscal consolidation of 2010-2012 and the ECB rate increases of April and July 2011, drawing on {cite:t}`Romer1992`, {cite:t}`Eggertsson2008`, {cite:t}`BlanchardLeigh2013` and {cite:t}`JordaTaylor2016`. It should discuss differences as well: the policy rate was at its lower bound in both periods, but deposit insurance prevented runs after 2008.
+:::

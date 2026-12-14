@@ -1,0 +1,175 @@
+#%% md
+# Session 15. Where could the next crisis come from?
+
+Crises are rarely predicted, but their ingredients are usually visible in advance: high valuations, high leverage, maturity and liquidity mismatches, and new institutions or instruments that regulation does not yet cover. This session applies the framework of the course to five areas that central banks and international institutions currently identify as sources of systemic risk: China's property sector and debt, public debt in advanced and developing economies, non-bank financial intermediation and private credit, climate change, and technological and geopolitical risks, including artificial intelligence and cyber attacks. The aim is not to forecast the next crisis but to practise the method: for each risk, identify the vulnerability, the amplification mechanism and the possible trigger, and ask what policy could do in advance.
+
+**Learning objectives.** After this session you should be able to:
+
+1. distinguish vulnerabilities from triggers and use a structured framework for financial stability monitoring;
+2. assess the risks from China's property sector and credit boom, and explain why they might produce a slow balance-sheet recession rather than a sudden panic;
+3. analyse public debt sustainability using the interest-growth differential;
+4. explain the growth of non-bank intermediation and private credit and the risks they pose;
+5. describe the channels through which climate change, artificial intelligence and geopolitical fragmentation could affect financial stability.
+
+**Key readings.** {cite:t}`AdrianCovitzLiang2015`; {cite:t}`Blanchard2019`; {cite:t}`IMF2024GFSR`; {cite:t}`FSB2024AI`; {cite:t}`GiglioKellyStroebel2021`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, models, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.1f}".format
+
+#%% md
+## 1. A framework for monitoring
+
+{cite:t}`AdrianCovitzLiang2015` propose organising financial stability monitoring around vulnerabilities rather than shocks, because shocks cannot be predicted while vulnerabilities can be measured and addressed. The Federal Reserve's semi-annual Financial Stability Report uses four categories: **asset valuations** (are prices high relative to fundamentals?), **borrowing by households and firms** (is leverage high, and can borrowers service their debt if income falls or rates rise?), **leverage in the financial sector** (how much capital do intermediaries hold against losses?), and **funding risk** (how much of the financial system relies on short-term, runnable liabilities?). A shock becomes a crisis when it hits a system where these vulnerabilities are high, as the previous sessions showed repeatedly. The rest of this session applies the framework to five areas.
+
+## 2. China: property and debt
+
+China's credit expansion after 2008 was one of the largest in history. The BIS measure of credit to the private non-financial sector rose from about 106 percent of GDP at the end of 2008 to more than 180 percent by 2016, and the credit-to-GDP gap exceeded the 10-point Basel threshold for several years.
+
+#%% code
+cn = data.bis_credit_gap("CN")["CN"]
+hp = data.bis_property_prices("CN")
+fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.7))
+axes[0].plot(cn.index, cn["ratio"], color=plotting.PALETTE[0], label="Credit to private non-financial sector")
+axes[0].plot(cn.index, cn["trend"], color=plotting.TEXT2, ls="--", lw=1, label="One-sided HP trend")
+axes[0].set_title("China: credit, % of GDP")
+axes[0].legend(loc="upper left", fontsize=8)
+hp_idx = hp.dropna()
+axes[1].plot(hp_idx.index, hp_idx / hp_idx.max() * 100, color=plotting.PALETTE[1])
+axes[1].set_title("China: real residential property prices (peak = 100)")
+plotting.source_note(fig, "Source: BIS credit-to-GDP gaps and selected residential property prices.")
+plt.show()
+print(f"Credit gap peak: {cn['gap'].max():.1f} pp in {pd.Period(cn['gap'].idxmax(), 'Q')}; "
+      f"real property prices: peak {pd.Period(hp_idx.idxmax(), 'Q')}, latest {hp_idx.iloc[-1] / hp_idx.max() - 1:.0%} from peak")
+
+#%% md
+Much of the credit financed real estate and infrastructure. Property and related activities accounted for an unusually large share of economic activity, on the order of a quarter of GDP by some estimates {cite:p}`RogoffYang2021`, and housing was the main store of household wealth. Developers relied on pre-sales: buyers paid for apartments before construction, which financed the developers' next projects, a structure that works only while sales grow. In August 2020 the authorities introduced limits on developers' leverage (the "three red lines"); sales fell, and developers that depended on new financing ran out of cash. Evergrande, with liabilities of about 300 billion dollars, defaulted on its offshore bonds in December 2021 and was ordered into liquidation by a Hong Kong court in January 2024; Country Garden and many others followed. Real house prices have fallen by about a quarter since their peak in 2021 in the BIS data. Local government financing vehicles, which borrowed to build infrastructure and relied on land sales to repay, came under pressure as land sales fell.
+
+Will China have a financial crisis? The vulnerabilities are large, but several features make a Lehman-type panic less likely: most debt is domestic and in local currency, the largest banks are state-owned and funded by deposits, capital controls limit capital flight, and the state can direct lending and absorb losses. The more likely risk is the one that Japan experienced after 1990 (Sessions 3 and 1): a prolonged balance-sheet adjustment, with weak demand, falling prices and slow recognition of losses. Because China accounts for a large share of world growth and of demand for commodities, a prolonged slowdown would have global effects through trade and commodity prices rather than through financial contagion.
+
+## 3. Public debt
+
+Public debt in advanced economies rose sharply after 2008 and again during the pandemic. U.S. federal debt exceeds the size of the economy, and interest outlays have risen with interest rates.
+
+#%% code
+f = data.fred(["GFDEGDQ188S", "FYOIGDA188S", "DGS10", "GDP"])
+debt = f["GFDEGDQ188S"].dropna()
+interest = f["FYOIGDA188S"].dropna()
+gdp = f["GDP"].dropna()
+g5 = ((gdp / gdp.shift(20)) ** (1 / 5) - 1) * 100          # 5-year average nominal growth, annual rate
+r10 = f["DGS10"].dropna().resample("QS").mean()
+rg = (r10 - g5).dropna()
+
+fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.7))
+axes[0].plot(debt.index, debt, color=plotting.PALETTE[0])
+axes[0].set_title("U.S. federal debt, % of GDP")
+axes[1].plot(rg.index, rg, color=plotting.PALETTE[1])
+axes[1].axhline(0, color=plotting.TEXT2, lw=0.8)
+axes[1].set_title("10-year yield minus 5-year nominal GDP growth (pp)")
+plotting.source_note(fig, "Total public debt (including intragovernmental holdings). Sources: U.S. Treasury, BEA, Federal Reserve via FRED.")
+plt.show()
+print(f"Federal debt {debt.iloc[-1]:.0f}% of GDP ({pd.Period(debt.index[-1], 'Q')}); federal interest outlays {interest.iloc[-1]:.1f}% of GDP ({interest.index[-1]:%Y})")
+
+#%% md
+Debt sustainability depends on the interest-growth differential $r - g$ (Session 3). {cite:t}`Blanchard2019` argued that when $r < g$, as had been the case for most of U.S. history and persistently since the 1990s, debt can be rolled over without ever raising taxes, and the fiscal cost of debt may be zero; the welfare cost of debt is then lower than commonly assumed. {cite:t}`MauroZhou2021` show, with data for 55 countries over two centuries, that $r - g$ can turn positive abruptly, often just before debt crises, and that negative differentials provided little protection to emerging economies. The rise in rates since 2022 has narrowed or reversed the differential for many advanced economies, and markets have shown, as in the United Kingdom in September 2022 (Session 13), that they can react sharply to fiscal announcements.
+
+For developing economies, the risks are more immediate. Several low-income and frontier economies defaulted after the pandemic and the rise in global rates, including Zambia (2020), Sri Lanka (2022) and Ghana (2022). Restructuring has been slow, because their creditors now include China and private bondholders alongside traditional official lenders, which complicates coordination; the G20 Common Framework, created in 2020 to coordinate official creditors, took years to deliver its first agreements.
+
+## 4. Non-bank financial intermediation and private credit
+
+Post-2008 regulation made banks safer and pushed activity towards non-banks: investment funds, insurers, pension funds, hedge funds and private credit funds. The Financial Stability Board estimates that non-bank financial intermediaries now hold about half of global financial assets {cite:p}`FSB2024NBFI`. Three vulnerabilities stand out, each observed in a recent episode. **Liquidity mismatch** in open-ended funds that offer daily redemption against less liquid assets, which amplified the dash for cash of March 2020. **Hidden leverage** through derivatives, repo and prime brokerage, as in the collapse of the family office Archegos in 2021, which caused losses of more than 10 billion dollars to its prime brokers, including about 5.5 billion to Credit Suisse, and in the Treasury basis trade. **Interconnections** with banks, which provide credit lines and funding to non-banks and can be hit when non-banks draw on them in stress.
+
+**Private credit**, lending by funds directly to mid-sized firms outside banks and bond markets, grew to about 2 trillion dollars worldwide by 2023 {cite:p}`IMF2024GFSR`. The IMF notes that the sector is funded mainly by long-term investors with little redemption risk, which reduces run risk, but that borrowers are highly leveraged and often have floating-rate debt, valuations are infrequent and opaque, and the links with banks, insurers and pension funds are hard to map. A downturn could therefore reveal losses late and all at once.
+
+## 5. Climate change
+
+Climate change affects financial stability through **physical risk**, the damage from extreme weather and gradual changes (floods, fires, sea-level rise) to property, infrastructure and productivity, and **transition risk**, the losses on assets whose value depends on carbon-intensive activities if climate policy, technology or preferences change quickly. Fossil-fuel reserves that cannot be burned under ambitious climate policies would become "stranded assets". The financial channels are familiar: losses on loans and securities, a fall in collateral values (particularly real estate in exposed areas), the withdrawal of insurance from high-risk regions, which can then lower property values and mortgage credit, and repricing of assets if markets have not incorporated the risks.
+
+{cite:t}`GiglioKellyStroebel2021` review the evidence that asset prices incorporate climate risks; the results are mixed, with some evidence of pricing in real estate and equities and considerable uncertainty about magnitudes. {cite:t}`BattistonEtAl2017` map the exposures of European financial institutions to climate-policy-relevant sectors and show that indirect exposures through the financial network are large. Central banks and supervisors, coordinated in the Network for Greening the Financial System, have developed climate scenarios and run climate stress tests. The main difficulties are the very long horizons, beyond the usual three-year scenarios of stress tests, and the deep uncertainty about the path of policy and of the climate.
+
+## 6. Technology: artificial intelligence, concentration and cyber risk
+
+Algorithmic trading already dominates many markets, and the flash crash of 6 May 2010, when U.S. stock indices fell by about 9 percent and recovered within half an hour, showed how automated strategies can withdraw liquidity simultaneously {cite:p}`KirilenkoKyleSamadiTuzun2017`. The spread of artificial intelligence raises several concerns {cite:p}`FSB2024AI`. If many institutions use similar models trained on similar data, their decisions may become correlated, amplifying herding and procyclicality. Models may behave unpredictably in conditions unlike their training data, which is precisely what crises are. The provision of AI models, data and cloud computing is concentrated in a few firms, creating operational dependencies across the system. Finally, the boom in the valuations of firms associated with AI has concentrated equity markets in a small number of very large stocks: the GSADF test of Session 8 flags explosive behaviour in the Nasdaq in 2024, which, by the lesson of the dot-com episode, matters for financial stability mainly to the extent that it is financed with leverage.
+
+Cyber risk is a growing operational threat. A ransomware attack on the U.S. broker-dealer arm of the Industrial and Commercial Bank of China in November 2023 disrupted the settlement of Treasury trades for several days. Because payment and settlement systems are highly interconnected and concentrated, an attack on a critical node could stop the flow of payments, which, as the analysis of runs shows, can quickly turn into a crisis of confidence.
+
+## 7. Geopolitical risk and fragmentation
+
+The geopolitical risk index of {cite:t}`CaldaraIacoviello2022`, based on the frequency of newspaper articles about geopolitical tensions, rose sharply after Russia's invasion of Ukraine in 2022 and has remained above its pre-2022 level since, with further spikes in recent years.
+
+#%% code
+gp = data.gpr()["GPR"].loc["1985":]
+fig, ax = plt.subplots()
+ax.plot(gp.index, gp, color=plotting.PALETTE[0], lw=1)
+plotting.mark_events(ax, {"1990-08-01": "Iraq invades Kuwait", "2001-09-01": "11 September",
+                          "2003-03-01": "Iraq war", "2022-02-01": "Russia invades Ukraine"}, y=0.97)
+ax.set_ylabel("Index (1985-2019 average = 100)")
+ax.set_title("Geopolitical risk index, 1985-2026")
+plotting.source_note(fig, "Source: Caldara and Iacoviello, geopolitical risk index (monthly).")
+plt.show()
+
+#%% md
+Geopolitical shocks affect financial stability through commodity prices (the energy shock of 2022), through sanctions, which in 2022 froze a large part of the Russian central bank's foreign reserves and excluded Russian banks from international payment networks, and through fragmentation of trade and capital flows. Sanctions on reserves have raised questions about the safety of reserve assets for some countries, which may encourage diversification away from the dollar and the euro, for example towards gold, with long-run effects on the international monetary system discussed in Session 6. Fragmentation also reduces the scope for international cooperation, such as central bank swap lines and IMF lending, on which crisis management has relied since 2008.
+
+## 8. Summary
+
+The vulnerabilities of the coming years are visible: a large credit and property overhang in China, high public debt with a less favourable interest-growth differential, liquidity mismatch, hidden leverage and opacity in non-bank intermediation and private credit, the physical and transition risks of climate change, correlated models and operational concentration in technology, and geopolitical fragmentation. Each maps onto mechanisms studied in the course. Whether any of them produces a crisis depends on leverage, funding structures and the policy response, which is why the next session turns to the measurement and prediction of crises, and Session 17 to the policy toolkit.
+
+## Exercises
+
+:::{exercise} r - g across countries
+:label: ex-15-1
+Using the JST database, compute for each of the 18 countries the average of the long-term interest rate minus nominal GDP growth over 1950-1979, 1980-2007 and 2008-2020. In which periods and countries was $r - g$ negative? Relate the results to the debt reductions of Session 6 and to the argument of {cite:t}`Blanchard2019`.
+:::
+
+:::{solution} ex-15-1
+:class: dropdown
+```python
+j = data.jst().sort_values(["country", "year"])
+j["g"] = j.groupby("country")["gdp"].pct_change() * 100
+j["rg"] = j["ltrate"] - j["g"]
+bins = pd.cut(j.year, [1949, 1979, 2007, 2020], labels=["1950-79", "1980-2007", "2008-20"])
+j.groupby(["country", bins])["rg"].mean().unstack().round(1)
+```
+The differential was negative almost everywhere in 1950-1979 (financial repression and inflation), positive in 1980-2007 (disinflation and liberalised markets), and negative again after 2008 in most countries.
+:::
+
+:::{exercise} China's credit gap as an early warning
+:label: ex-15-2
+The BIS credit-to-GDP gap for China exceeded 10 percentage points for several years after 2009 without a systemic banking crisis being recorded. Discuss three reasons why the gap may be a less reliable indicator for China than for the advanced economies in which it was calibrated, and propose an alternative indicator for the property sector.
+:::
+
+:::{solution} ex-15-2
+:class: dropdown
+Credit is largely allocated by state-owned banks with implicit state backing, so losses can be absorbed or delayed without a crisis in the Laeven-Valencia sense; the one-sided HP trend adapts slowly to a structural deepening of finance in a fast-growing economy; and much credit flows through non-bank channels (trust products, LGFV bonds) that the measure covers imperfectly. Alternatives include the ratio of developers' pre-sale liabilities to cash, house price-to-income ratios in large cities, land-sale revenues as a share of local government income, and the debt-service ratio of the private non-financial sector.
+:::
+
+:::{exercise} Geopolitical risk and markets
+:label: ex-15-3
+Regress the monthly excess return of the U.S. stock market (`data.french("F-F_Research_Data_Factors")["Mkt-RF"]`) on the monthly change in the log GPR index from 1985 to 2024. Is the relation economically significant? What does the result suggest about the importance of geopolitical risk for financial stability, as opposed to its importance for specific markets such as energy?
+:::
+
+:::{solution} ex-15-3
+:class: dropdown
+```python
+import statsmodels.api as sm
+m = data.french("F-F_Research_Data_Factors")["Mkt-RF"]
+m.index = m.index.to_period("M")
+gp_m = np.log(data.gpr()["GPR"])
+gp_m.index = gp_m.index.to_period("M")
+d = pd.concat([m, gp_m.diff()], axis=1, join="inner").dropna().loc["1985":"2024"]
+print(sm.OLS(d.iloc[:, 0], sm.add_constant(d.iloc[:, 1])).fit(cov_type="HC1").summary().tables[1])
+```
+The coefficient is negative but small and imprecise: broad equity markets react little on average to changes in geopolitical risk, although specific events can move them sharply. Geopolitical risk matters for financial stability mainly through specific channels (energy, sanctions, payment systems) rather than through average market returns.
+:::

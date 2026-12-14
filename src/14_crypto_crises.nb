@@ -1,0 +1,165 @@
+#%% md
+# Session 14. Crypto-asset crises
+
+In 2022 the crypto-asset market lost about two thirds of its value. The collapse followed a sequence familiar from earlier sessions: a run on an algorithmic stablecoin (Terra), contagion to leveraged lenders and funds that had lent to each other against volatile collateral (Celsius, Three Arrows Capital, Voyager), and the revelation that a major exchange had used customer funds to cover the losses of an affiliated trading firm (FTX). The technology was new; the economics were not. This session analyses crypto-asset crises with the tools developed in the course: runs and coordination (Session 2), collateral and leverage spirals (Sessions 2 and 9), and the role of information and governance. It ends with the regulatory response, including the regulation of stablecoins in the European Union and the United States, and the debate about central bank digital currencies.
+
+**Learning objectives.** After this session you should be able to:
+
+1. explain how fiat-backed and algorithmic stablecoins maintain their peg, and why they are vulnerable to runs;
+2. analyse the Terra/Luna collapse as a self-reinforcing spiral, using a simple simulation;
+3. trace the contagion of 2022 through crypto lenders and funds, and explain the failure of FTX;
+4. explain liquidation cascades in decentralised finance and their analogy with margin spirals;
+5. evaluate the spillovers between crypto and traditional finance and the regulatory responses (MiCA, the GENIUS Act, CBDCs).
+
+**Key readings.** {cite:t}`GortonZhang2023`; {cite:t}`LiuMakarovSchoar2023`; {cite:t}`BIS2022Crypto`; {cite:t}`MakarovSchoar2022`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, models, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.2f}".format
+
+#%% md
+## 1. A boom financed by leverage
+
+Crypto-asset prices rose spectacularly in 2020-2021, supported by low interest rates, retail participation and the entry of institutional investors. Total market capitalisation reached about 3 trillion dollars in November 2021. Much of the activity was leveraged: exchanges offered derivatives with leverage of up to 100 times, crypto lenders such as Celsius and BlockFi took deposits from retail investors promising high yields and lent them to trading firms, and decentralised lending protocols allowed borrowing against crypto collateral.
+
+#%% code
+px = data.fred(["CBBTCUSD", "CBETHUSD"]).dropna(how="all")
+btc, eth = px["CBBTCUSD"].dropna(), px["CBETHUSD"].dropna()
+fig, ax = plt.subplots()
+ax.plot(btc.loc["2020":], color=plotting.PALETTE[0], lw=1)
+ax.set_yscale("log")
+ax.set_yticks([5000, 10000, 20000, 50000, 100000], ["5,000", "10,000", "20,000", "50,000", "100,000"])
+ax.yaxis.set_minor_formatter(plt.NullFormatter())
+plotting.mark_events(ax, {"2022-05-09": "Terra depeg", "2022-07-13": "Celsius files",
+                          "2022-11-11": "FTX files", "2023-03-10": "SVB fails", "2024-01-10": "Spot ETFs approved"},
+                     y=0.35)
+ax.set_ylabel("U.S. dollars (log scale)")
+ax.set_title("Bitcoin price, 2020-2026")
+plotting.source_note(fig, "Source: Coinbase via FRED (daily).")
+plt.show()
+p21 = btc.loc["2021"].idxmax()
+t22 = btc.loc["2022"].idxmin()
+print(f"Bitcoin: peak {btc.loc[p21]:,.0f} on {p21:%d %b %Y}; trough {btc.loc[t22]:,.0f} on {t22:%d %b %Y} "
+      f"({btc.loc[t22] / btc.loc[p21] - 1:.0%}); all-time high {btc.max():,.0f} on {btc.idxmax():%d %b %Y}; "
+      f"latest {btc.iloc[-1]:,.0f} ({btc.index[-1]:%d %b %Y})")
+
+#%% md
+Bitcoin fell by about three quarters between November 2021 and November 2022, and Ether by more. The fall coincided with the tightening of monetary policy (Session 13), but the size and the timing of the steepest falls reflect events internal to the crypto system, marked in the figure.
+
+## 2. Stablecoins and their runs
+
+A **stablecoin** is a crypto-asset designed to keep a stable value, usually one U.S. dollar. Stablecoins serve as the unit of account and the settlement asset of crypto markets: traders hold them between trades, and lending protocols use them as the main liability. There are two broad designs.
+
+**Fiat-backed stablecoins** (Tether's USDT and Circle's USDC are the largest) promise redemption at par and hold reserves in bank deposits, Treasury bills, repo and other short-term assets. They are economically similar to money-market funds or to the banks of the U.S. free-banking era, which issued notes of varying quality backed by assets of varying quality {cite:p}`GortonZhang2023`. Their stability depends on the quality, liquidity and transparency of the reserves. In March 2023, USDC traded as low as about 0.87 dollars for a weekend after Circle disclosed that 3.3 billion dollars of its reserves were deposited at Silicon Valley Bank; it returned to par when the U.S. authorities guaranteed SVB's deposits. A run on a fiat-backed stablecoin forces the issuer to sell its reserve assets, which can transmit stress to the Treasury bill and repo markets once the stablecoins are large.
+
+**Algorithmic stablecoins** try to maintain the peg without full reserves, through a mechanism that expands and contracts supply. TerraUSD (UST), the largest, could always be exchanged for one dollar's worth of a second token, Luna, newly minted by the protocol, and vice versa. If UST traded below one dollar, arbitrageurs could buy it cheaply, redeem it for one dollar of Luna and sell the Luna, reducing the supply of UST and restoring the peg. The mechanism works only as long as the market value of Luna is large relative to the UST supply and Luna holders believe the system will survive: the "backing" of UST was the value of a token whose value depended on the success of UST.
+
+## 3. The collapse of Terra
+
+Demand for UST was driven by Anchor, a lending protocol in the Terra ecosystem that paid a yield of close to 20 percent on UST deposits, a rate that was not covered by the protocol's revenues and was subsidised by its developers. UST's supply grew to about 18 billion dollars in early 2022, and Luna's market value to more than 30 billion. In early May 2022, large withdrawals from Anchor and sales of UST in thin markets pushed UST below its peg. Redemptions of UST for Luna then increased the supply of Luna, which holders sold, lowering Luna's price, which made the backing of UST weaker, which led to more redemptions. Within a week, UST fell below 20 cents, Luna's price fell by more than 99.9 percent, and the Terra blockchain was halted. {cite:t}`LiuMakarovSchoar2023` show that large and sophisticated investors ran first and that the run was concentrated among wallets with the most information and the lowest transaction costs, as in global-games models (Session 2).
+
+The function `models.stablecoin_spiral` simulates a stylised version of the mechanism. Redemptions increase as the coverage ratio (the market value of the governance token over the stablecoin supply) falls below one; redeemed coins are paid in newly minted tokens, whose sale depresses the token's value.
+
+#%% code
+fig, ax = plt.subplots()
+for shock, c in zip([0.3, 0.5, 0.6, 0.7], plotting.PALETTE):
+    path = models.stablecoin_spiral(supply0=18.5, cap0=30.0, shock=shock, days=20,
+                                    run_sensitivity=0.3, price_impact=0.8)
+    ax.plot(path.index, path["coverage"], color=c, marker="o", ms=3,
+            label=f"Initial fall in token value: {shock:.0%}")
+ax.axhline(1, color=plotting.TEXT2, lw=0.8, ls="--")
+ax.set_xlabel("Days")
+ax.set_ylabel("Coverage ratio (token value / stablecoin supply)")
+ax.set_title("A stylised algorithmic-stablecoin spiral: small shocks fade, large ones collapse")
+ax.legend(loc="upper right", fontsize=8)
+plt.show()
+
+#%% md
+With supply of 18.5 and token value of 30 (in billions), a 30 percent fall in the token's value leaves coverage above one and nothing happens. A 50 percent fall triggers redemptions that shrink both the supply and the token's value, but coverage stabilises. A 60 percent fall crosses a threshold beyond which each round of redemptions lowers coverage further, and the system collapses within days. The simulation is not calibrated; its point is that an algorithmic stablecoin has a run threshold like a bank without a lender of last resort, and that the threshold depends on the volatile value of the asset that backs it.
+
+## 4. Contagion: lenders, funds and FTX
+
+Terra's collapse wiped out about 40 billion dollars of market value within a week and set off a chain of failures among institutions that had lent to each other against crypto collateral.
+
+**Three Arrows Capital**, a large crypto hedge fund, had borrowed from many crypto lenders to invest in Luna and in leveraged positions; it defaulted in June 2022 and was ordered into liquidation. **Celsius**, a lender with about 1.7 million customers that paid high yields on deposits and invested them in illiquid and risky positions, froze withdrawals on 12 June 2022 and filed for bankruptcy on 13 July; **Voyager Digital**, which had lent heavily to Three Arrows, filed on 5 July. These lenders performed maturity and liquidity transformation, promising customers access to their funds while investing them in illiquid and volatile assets, without capital requirements, deposit insurance or a lender of last resort: they were banks without the protections of banks.
+
+**FTX**, then one of the largest crypto exchanges, failed in November 2022. On 2 November, a news report revealed that a large part of the assets of Alameda Research, a trading firm controlled by FTX's founder Sam Bankman-Fried, consisted of FTT, a token issued by FTX itself. When the chief executive of the rival exchange Binance announced on 6 November that Binance would sell its FTT holdings, customers rushed to withdraw from FTX. FTX suspended withdrawals on 8 November and filed for bankruptcy on 11 November. The bankruptcy revealed that FTX had transferred customer deposits to Alameda, which had lost them, leaving a shortfall of several billion dollars. Bankman-Fried was convicted of fraud and conspiracy in November 2023 and sentenced to 25 years in prison. The episode was a classic run triggered by information about the quality of assets, but its root cause was the absence of any separation between customer funds and the proprietary activities of the platform, a separation that securities regulation has imposed on brokers for decades.
+
+## 5. Decentralised finance and liquidation cascades
+
+Decentralised finance (DeFi) protocols are automated programs ("smart contracts") on public blockchains that let users lend, borrow and trade without intermediaries. Borrowing is over-collateralised: a user who deposits Ether worth 150 dollars may borrow up to, say, 100 dollars of stablecoins. If the value of the collateral falls below a threshold, the protocol automatically liquidates it, selling it at a discount to whoever repays the debt. When many positions are liquidated at once, the sales lower the price of the collateral, which triggers further liquidations: the margin spiral of {cite:t}`BrunnermeierPedersen2009`, executed by code, with no discretion to pause it. Because positions and liquidation thresholds are public on the blockchain, traders can anticipate cascades and trade ahead of them.
+
+{cite:t}`MakarovSchoar2022` emphasise that despite the decentralised rhetoric, crypto markets are highly concentrated: a small number of exchanges, stablecoin issuers and large holders account for most activity, and many DeFi protocols are controlled in practice by small groups of developers and token holders. Concentration creates points of failure similar to systemically important institutions in traditional finance.
+
+## 6. Spillovers to traditional finance
+
+The crypto crash of 2022 had little effect on the traditional financial system, because the links were small: few banks held crypto-assets or lent against them. The links that did exist mattered in March 2023. Silvergate Bank, which specialised in deposits from crypto firms and lost most of them after FTX's failure, announced its liquidation on 8 March 2023, two days before SVB failed; Signature Bank also had large deposits from crypto firms; and USDC lost its peg because of its deposits at SVB (Session 13). The episode showed the two-way channels between stablecoins and banks: stablecoin reserves are bank deposits and Treasury bills, so a run on a stablecoin is a run on its banks, and a bank failure can break a stablecoin.
+
+As stablecoins grow, so does their potential to transmit stress. Stablecoin market capitalisation exceeded 260 billion dollars by mid-2025 {cite:p}`CBC2025Stablecoins`, and their reserves make issuers significant holders of Treasury bills. A large stablecoin forced to sell its reserves in a run could disrupt short-term funding markets, as prime money-market funds did in 2008 and 2020.
+
+## 7. Regulation and central bank digital currencies
+
+The European Union's **Markets in Crypto-Assets Regulation (MiCA)**, which applied to stablecoins from June 2024 and to other crypto-asset service providers from December 2024, requires issuers of stablecoins referencing a single currency to be authorised as credit institutions or electronic-money institutions, to hold reserves in safe and liquid assets, to grant holders a right of redemption at par at any time, and not to pay interest. In the United States, the **GENIUS Act**, signed into law on 18 July 2025, created the first federal regime for payment stablecoins: issuers must hold reserves of at least one dollar per coin in cash, insured deposits, short-term Treasuries and similar assets, publish monthly reserve reports examined by an accounting firm, and comply with anti-money-laundering rules, and holders receive priority in an issuer's bankruptcy {cite:p}`GENIUSAct2025`. Both regimes treat stablecoins as narrow-bank money: fully backed by safe assets, which addresses credit risk but not the liquidity risk of selling reserves in a run, nor the question of access to central bank liquidity.
+
+Central banks have also studied **central bank digital currencies** (CBDCs), digital money issued directly by the central bank to the public. Proponents argue that a CBDC would provide a safe digital means of payment and reduce reliance on private stablecoins; critics worry that in a crisis, depositors could move funds instantly from banks to the CBDC, making bank runs easier, which is why proposals such as the digital euro include holding limits. The ECB moved its digital euro project into a preparation phase in 2023, while the United States prohibited federal agencies from developing a retail CBDC by executive order in January 2025. The policy debate thus revisits the oldest questions of monetary economics: who may issue money, what backs it, and who stands behind it in a panic.
+
+## 8. Summary
+
+The crypto crises of 2022 reproduced the mechanisms of traditional crises in a new setting. Algorithmic stablecoins had run thresholds like unbacked banks, and Terra crossed its threshold in May 2022. Crypto lenders performed maturity transformation without capital or a lender of last resort and failed when the collateral they lent against collapsed. FTX failed through a run triggered by revelations about its assets and caused by the misuse of customer funds. DeFi liquidations implement margin spirals automatically. Links with banks were small in 2022 but mattered in March 2023. The regulatory response treats stablecoins as fully backed narrow banks, while central banks debate whether to issue digital currencies of their own.
+
+## Exercises
+
+:::{exercise} Runs on reserve-backed stablecoins
+:label: ex-14-1
+A stablecoin with 100 billion dollars outstanding holds 20 percent of its reserves in bank deposits, 70 percent in Treasury bills and 10 percent in two-year notes. In a run, it must sell assets to meet redemptions; bills can be sold at par, notes at a 2 percent discount, and 3.3 billion of its deposits are frozen at a failed bank. What share of redemptions can it meet at par before it must stop or pay less than one dollar? How does the answer change if it can borrow from the central bank against its bills?
+:::
+
+:::{solution} ex-14-1
+:class: dropdown
+Available liquidity at par: deposits 20 - 3.3 = 16.7, bills 70, notes 10 x 0.98 = 9.8, a total of 96.5 against 100 of claims. If all holders run, the issuer can pay at most 96.5 cents on the dollar; with a first-come-first-served rule, early redeemers are paid in full and the last 3.5 percent bear the loss, which is the incentive to run. Central bank access lets it borrow against bills instead of selling them, which helps if the problem is the speed of sales in a stressed market, but not the 3.5 billion shortfall, which is a solvency loss.
+:::
+
+:::{exercise} Sensitivity of the spiral
+:label: ex-14-2
+Using `models.stablecoin_spiral`, find the critical initial shock above which the system collapses, for price impacts of 0.4, 0.8 and 1.2 and run sensitivities of 0.1, 0.3 and 0.6. Interpret the two parameters in terms of market liquidity and of the behaviour of holders.
+:::
+
+:::{solution} ex-14-2
+:class: dropdown
+```python
+def critical(pi_, rs):
+    for s in np.linspace(0, 0.99, 100):
+        if models.stablecoin_spiral(18.5, 30, s, 40, rs, pi_)["coverage"].iloc[-1] < 0.05:
+            return round(s, 2)
+for pi_ in [0.4, 0.8, 1.2]:
+    print(pi_, [critical(pi_, rs) for rs in [0.1, 0.3, 0.6]])
+```
+A larger price impact (a less liquid market for the governance token) and a higher run sensitivity (holders who redeem faster when coverage falls) both lower the critical shock. The parameters play the roles of the liquidation value and of the coordination behaviour in the Diamond-Dybvig and global-games models of Session 2.
+:::
+
+:::{exercise} Crypto and equity markets
+:label: ex-14-3
+Compute the 90-day rolling correlation between daily Bitcoin returns and daily returns of the U.S. stock market (Fama-French market factor) from 2016 to 2026. When did the correlation rise, and what does that imply for claims that crypto-assets are a hedge against financial crises?
+:::
+
+:::{solution} ex-14-3
+:class: dropdown
+```python
+fac = data.french_factors_daily()
+b = np.log(btc).diff().mul(100)
+d = pd.concat([b, fac["Mkt-RF"] + fac["RF"]], axis=1, join="inner").dropna()
+d.iloc[:, 0].rolling(90).corr(d.iloc[:, 1]).loc["2016":].plot(); plt.axhline(0, color="grey"); plt.show()
+```
+The correlation was close to zero before 2020 and rose markedly from March 2020, as institutional and leveraged investors who also trade equities entered the market and both responded to monetary policy. Bitcoin fell together with stocks in March 2020 and in 2022, the opposite of a hedge.
+:::

@@ -1,0 +1,212 @@
+#%% md
+# Session 10. The global financial crisis II: the panic of 2007-2009
+
+The crisis unfolded over two years, from the first runs on subprime-exposed vehicles in the summer of 2007 to the trough of the stock market in March 2009. It was, at its core, a run on the shadow banking system described in Session 9: holders of short-term claims on vehicles, dealers and money-market funds withdrew their funding when they became unsure of the value of the collateral. This session reconstructs the sequence of events, measures the stress in money markets and the reaction of bank stocks to each event, analyses the runs on asset-backed commercial paper, repo and money-market funds, discusses the decision to let Lehman Brothers fail, and documents the transmission to the rest of the world and to the real economy.
+
+**Learning objectives.** After this session you should be able to:
+
+1. reconstruct the main phases of the crisis from August 2007 to March 2009;
+2. interpret money-market spreads (TED, commercial paper) as measures of funding stress and counterparty risk;
+3. measure the stock-market reaction of banks to crisis events and policy announcements with an event study;
+4. explain the runs on ABCP, repo and money-market funds and why they were runs on collateral rather than on depositors;
+5. evaluate the arguments for and against the decision to let Lehman Brothers fail;
+6. describe the international transmission of the crisis and its effects on credit and employment.
+
+**Key readings.** {cite:t}`Brunnermeier2009`; {cite:t}`GortonMetrick2012`; {cite:t}`CovitzLiangSuarez2013`; {cite:t}`KacperczykSchnabl2010`; {cite:t}`FCIC2011`, chapters 13-20; {cite:t}`Ball2018`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.2f}".format
+
+#%% md
+## 1. A timeline
+
+The file `data/events/gfc_timeline.csv` lists the main events, each with a source. The crisis had four phases.
+
+1. **Subprime losses and the first runs (February-August 2007).** Subprime delinquencies rose from late 2006, mortgage originators such as New Century failed, and two Bear Stearns hedge funds invested in subprime securities collapsed in July. On 9 August 2007 BNP Paribas suspended redemptions from three funds because it could no longer value their subprime assets; interbank rates jumped in Europe and the United States, and the ECB and the Fed injected liquidity.
+2. **A slow-burning liquidity crisis (August 2007-August 2008).** The ABCP market shrank, banks hoarded liquidity, and central banks created new lending facilities. Northern Rock suffered the first bank run in Britain in more than a century in September 2007. Bear Stearns lost its repo funding in March 2008 and was sold to JPMorgan Chase with Federal Reserve support.
+3. **Panic (September-October 2008).** The GSEs were placed in conservatorship on 7 September. Lehman Brothers filed for bankruptcy on 15 September, AIG was rescued the next day, the Reserve Primary Fund "broke the buck", and runs spread across money-market funds, dealers and banks worldwide. Governments responded with guarantees, capital injections and the U.S. Troubled Asset Relief Program (TARP).
+4. **Real collapse and stabilisation (November 2008-mid-2009).** World trade and industrial production collapsed in the winter of 2008-2009. The Fed cut its policy rate to zero and started large-scale asset purchases; the stress tests of May 2009 restored confidence in the largest U.S. banks.
+
+#%% code
+tl = data.events("gfc_timeline")
+tl[["date", "event", "category"]].assign(date=lambda d: d.date.dt.strftime("%d %b %Y"))
+
+#%% md
+## 2. Measuring stress in money markets
+
+The **TED spread** is the difference between the three-month interbank rate (LIBOR) and the three-month Treasury bill rate. It combines the credit risk of banks and the premium for liquidity, since Treasury bills are the safest and most liquid short-term asset; in a flight to quality, bill rates fall and interbank rates rise. The spread between the rates on three-month commercial paper issued by financial firms and Treasury bills, and on asset-backed commercial paper, measure the same stress in the commercial paper market.
+
+#%% code
+f = data.fred(["TEDRATE", "DCPF3M", "RIFSPPAAAD90NB", "DTB3"]).loc["2006":"2009-12"]
+spreads = pd.DataFrame({
+    "TED spread (LIBOR - T-bill)": f["TEDRATE"],
+    "Financial CP - T-bill": f["DCPF3M"] - f["DTB3"],
+    "Asset-backed CP - T-bill": f["RIFSPPAAAD90NB"] - f["DTB3"],
+}).dropna()
+
+fig, ax = plt.subplots(figsize=(9.5, 4.4))
+for (lab, s), c in zip(spreads.items(), plotting.PALETTE):
+    ax.plot(s.index, s.rolling(5).mean(), color=c, lw=1.2, label=lab)
+plotting.mark_events(ax, {"2007-08-09": "BNP Paribas", "2008-03-16": "Bear Stearns",
+                          "2008-09-15": "Lehman"}, y=0.97)
+ax.set_ylabel("Percentage points (5-day average)")
+ax.set_title("Funding stress in U.S. money markets, 2006-2009")
+ax.legend(loc="upper left", fontsize=8)
+plotting.source_note(fig, "Sources: ICE/BBA LIBOR (TED spread), Federal Reserve commercial paper and H.15 rates, via FRED.")
+plt.show()
+print(f"TED spread: 2006 average {f['TEDRATE'].loc['2006'].mean():.2f}; maximum {f['TEDRATE'].max():.2f} on {f['TEDRATE'].idxmax():%d %b %Y}")
+
+#%% md
+Before August 2007 the TED spread was below half a percentage point. It jumped in August 2007, remained elevated with spikes around the year-end and the rescue of Bear Stearns, and reached about 4.6 percentage points on 10 October 2008, after Lehman's failure. In August 2007 and again around the turn of the year, the asset-backed spread rose most, because the run began in that market; after Lehman all three spreads reached their peaks. The spreads fell after governments announced capital injections and guarantees in mid-October 2008, which suggests that counterparty risk, not only liquidity, drove them. {cite:t}`TaylorWilliams2009` argue that the Fed's Term Auction Facility had little effect on the LIBOR-OIS spread, because the problem was counterparty risk; others find that the facility lowered spreads, and the debate illustrates the difficulty of separating liquidity and solvency in a crisis.
+
+## 3. How bank stocks reacted
+
+An event study measures the market's assessment of each event (the method is the subject of a separate course). We use the daily value-weighted return of the "Banks" industry portfolio from the Kenneth French data library and estimate a market model on 2005-2006. The abnormal return on an event day is the bank portfolio's return minus the return predicted by the model; dividing it by the residual standard deviation of the estimation window gives a $t$-statistic. Events that occurred on a weekend are assigned to the next trading day.
+
+#%% code
+ind = data.french()
+fac = data.french_factors_daily()
+r = pd.DataFrame({"banks": ind["Banks"], "market": fac["Mkt-RF"] + fac["RF"]}).dropna()
+est = r.loc["2005-01":"2006-12"]
+beta, alpha = np.polyfit(est.market, est.banks, 1)
+sigma = (est.banks - alpha - beta * est.market).std()
+r["ar"] = r.banks - alpha - beta * r.market
+
+days = r.index
+tl["trading_day"] = [days[days.searchsorted(d)] for d in tl.date]
+ev = tl.join(r[["banks", "market", "ar"]], on="trading_day")
+ev["t"] = ev.ar / sigma
+print(f"Market model on 2005-2006: beta = {beta:.2f}, residual sd = {sigma:.2f}%")
+ev[["trading_day", "event", "banks", "market", "ar", "t"]].assign(
+    trading_day=lambda d: d.trading_day.dt.strftime("%d %b %Y"), event=lambda d: d.event.str.slice(0, 70)).round(2)
+
+#%% code
+idx = (1 + r.banks / 100).cumprod()
+idx_m = (1 + r.market / 100).cumprod()
+w = slice("2007-01", "2009-12")
+fig, ax = plt.subplots()
+ax.plot(idx.loc[w] / idx.loc["2007-01-03"] * 100, color=plotting.PALETTE[0], label="Bank stocks")
+ax.plot(idx_m.loc[w] / idx_m.loc["2007-01-03"] * 100, color=plotting.PALETTE[1], label="U.S. stock market")
+ax.set_ylabel("Total return index, 3 Jan 2007 = 100")
+ax.set_title("U.S. bank stocks and the market, 2007-2009")
+ax.legend(loc="lower left")
+plotting.source_note(fig, "Source: Kenneth R. French data library (49 industry portfolios, daily, value-weighted).")
+plt.show()
+print(f"Bank stocks, peak to trough: {idx.loc['2009'].min() / idx.loc['2007-01':'2007-06'].max() - 1:.0%} "
+      f"(trough {idx.loc['2009'].idxmin():%d %b %Y})")
+
+#%% md
+Bank stocks lost about 80 percent of their value between early 2007 and March 2009. The event study shows which events the market treated as news. The failure of Lehman Brothers on 15 September 2008 lowered bank stocks by about 9 percent, of which about 5 percentage points are abnormal (a $t$-statistic of about $-14$); the rejection of TARP by the House of Representatives on 29 September was even worse, with a raw fall of almost 16 percent. Policy announcements that addressed solvency had the largest positive effects: the money-market guarantee and the plans announced on 19 September, the capital injections of 14 October and the expansion of asset purchases in March 2009 each produced abnormal returns of about 8 percent. The Term Auction Facility, a liquidity measure announced on 12 December 2007, was received negatively, perhaps because it revealed how serious the authorities thought the problem was. A single day's return is a noisy measure, and several events overlap with other news, so the table should be read as descriptive evidence of what the market was paying attention to.
+
+## 4. Runs on collateral
+
+### 4.1 Asset-backed commercial paper
+
+{cite:t}`CovitzLiangSuarez2013` show that the ABCP market experienced a run in the second half of 2007: programmes were unable to roll over their paper, and the outstanding amount fell by about 350 billion dollars in five months. Runs were more likely for programmes with weaker liquidity support from their sponsors and with exposure to subprime assets, but even programmes with full support experienced higher spreads and shorter maturities. Because sponsoring banks had promised liquidity, the assets returned to their balance sheets, which explains why European banks such as IKB and Sachsen LB were among the first casualties in August 2007 {cite:p}`AcharyaSchnablSuarez2013`.
+
+### 4.2 Repo
+
+{cite:t}`GortonMetrick2012` document a run on the bilateral repo market: lenders raised the haircuts they demanded on securitised collateral, from close to zero before 2007 to very high levels in late 2008, and refused to accept some collateral at all. The increase in haircuts is equivalent to a withdrawal of funding, since the borrower must finance the difference with its own capital. The run was a run on collateral: depositors (repo lenders) feared that if the borrower failed, they would be left holding collateral whose value was uncertain and that would have to be sold into a falling market. Bear Stearns in March 2008 and Lehman in September 2008 failed when their repo lenders withdrew. {cite:t}`KrishnamurthyNagelOrlov2014` qualify the account: in the tri-party repo market, where money-market funds lent to dealers, the contraction of lending against private-label collateral was smaller than in the bilateral market, and the run on ABCP was quantitatively more important.
+
+### 4.3 Money-market funds
+
+On 16 September 2008, the Reserve Primary Fund, a large prime money-market fund, announced that its net asset value per share had fallen below one dollar because of its holdings of Lehman commercial paper. Investors withdrew about 300 billion dollars from prime funds within days, and the funds stopped buying commercial paper, which cut off the funding of financial and non-financial firms. {cite:t}`KacperczykSchnabl2010` show that money-market funds had increased the riskiness of their portfolios in 2007-2008 in search of yield, and {cite:t}`SchmidtTimmermannWermers2016` that institutional investors, who were faster and better informed, ran first. The run stopped only when the Treasury guaranteed money-market fund shares on 19 September and the Fed created facilities to buy commercial paper (Session 11).
+
+The common feature of these runs is that the holders of short-term claims did not need to know which assets were bad: it was enough to know that some were, and that they could not tell which. {cite:t}`Gorton2010` compares the crisis to the panics of the National Banking era (Session 4): information-insensitive debt, safe because nobody needed to investigate it, suddenly became information-sensitive.
+
+## 5. Lehman Brothers
+
+Lehman Brothers, the fourth-largest U.S. investment bank, had a balance sheet of about 640 billion dollars, financed largely by short-term repo, and large holdings of commercial real estate and mortgage securities. After Bear Stearns, Lehman raised some capital but did not find a buyer. In the weekend of 13-14 September 2008, the Treasury and the Federal Reserve Bank of New York tried to organise a private rescue; Bank of America chose to buy Merrill Lynch instead, and Barclays' bid required a guarantee that the U.K. authorities would not provide. Lehman filed for bankruptcy on Monday 15 September, the largest bankruptcy in U.S. history.
+
+The decision remains contested. Federal Reserve and Treasury officials argued at the time and later that the Fed lacked the legal authority to lend to Lehman, because its loans must be "secured to the satisfaction" of the Reserve Bank and Lehman's collateral was insufficient for a loan large enough to save it. {cite:t}`Ball2018` reviews the evidence on Lehman's balance sheet and concludes that it had enough collateral to support a loan that would have allowed an orderly wind-down, and that the decision reflected political opposition to further bailouts rather than legal constraints. Others argue that letting Lehman fail was a mistake given the uncertainty about its interconnections, but that the panic would have occurred anyway because of AIG and the losses already in the system. The failure triggered immediate losses for money-market funds, hedge funds whose assets were frozen in Lehman's London subsidiary, and counterparties of its derivatives, and it shattered the expectation that large institutions would be rescued.
+
+The next day, the Fed lent 85 billion dollars to AIG, whose failure was judged more dangerous because of its CDS contracts with major banks (Session 9). The contrast between the two decisions within 24 hours added to the uncertainty about what the authorities would do.
+
+## 6. Global transmission
+
+The crisis spread rapidly beyond the United States, through three channels. **Direct exposures**: European banks held large amounts of U.S. securitised assets financed with short-term dollar funding (Session 9); when dollar funding markets froze, they needed dollars that only the Fed could supply, which it did through swap lines with other central banks. **Common vulnerabilities**: Ireland, Spain, the United Kingdom and Iceland had their own housing and credit booms, and their banking systems collapsed when funding stopped; Iceland's three main banks, with assets of about nine times the country's GDP, failed within a week in October 2008. **Trade and confidence**: world trade fell by more than in any year since the Second World War, as demand for durable goods and investment goods collapsed and trade finance dried up, which hit export-oriented economies such as Germany and Japan hard even though their banks were less exposed. In the Laeven-Valencia chronology, systemic or borderline banking crises started in 24 countries in 2007-2008 (Session 1).
+
+## 7. The real economy
+
+#%% code
+m = data.fred(["UNRATE", "PAYEMS", "GDPC1"])
+u, p, g = m["UNRATE"].dropna(), m["PAYEMS"].dropna(), m["GDPC1"].dropna()
+fig, axes = plt.subplots(1, 3, figsize=(11, 3.4))
+axes[0].plot(g.loc["2005":"2014"] / g.loc["2007-10-01"] * 100, color=plotting.PALETTE[0])
+axes[0].set_title("Real GDP (2007 Q4 = 100)")
+axes[1].plot(u.loc["2005":"2014"], color=plotting.PALETTE[1])
+axes[1].set_title("Unemployment rate (%)")
+axes[2].plot(p.loc["2005":"2014"] / 1000, color=plotting.PALETTE[2])
+axes[2].set_title("Nonfarm payrolls (millions)")
+for ax in axes:
+    plotting.shade(ax, [("2007-12-01", "2009-06-01")])
+plotting.source_note(fig, "Shaded: NBER recession, December 2007 to June 2009. Sources: BEA, BLS via FRED.")
+plt.show()
+print(f"Real GDP 2007Q4 to 2009Q2: {g.loc['2009-04-01'] / g.loc['2007-10-01'] - 1:.1%}; "
+      f"unemployment from {u.loc['2007'].min():.1f}% to {u.loc['2009':'2010'].max():.1f}% "
+      f"({u.loc['2009':'2010'].idxmax():%b %Y}); payroll loss {(p.loc['2009':'2010'].min() - p.loc['2007':'2008'].max()) / 1000:.1f} million")
+
+#%% md
+U.S. real GDP fell by about 4 percent between the fourth quarter of 2007 and the second quarter of 2009, the largest postwar decline; unemployment rose from 4.4 to 10 percent; and payrolls fell by about 8.7 million. Credit contracted: {cite:t}`IvashinaScharfstein2010` show that new syndicated lending fell by about half in late 2008 relative to its peak, and that banks with less deposit funding and more exposure to drawdowns on credit lines cut lending most. The recovery that followed was slow, as the evidence of Session 3 led one to expect after a financial recession.
+
+## 8. Summary
+
+The crisis was a run on the shadow banking system: ABCP investors, repo lenders and money-market fund shareholders withdrew funding when they could not tell which collateral was bad. Funding stress, measured by money-market spreads, rose in August 2007 and peaked after Lehman's failure in September 2008. Bank stocks lost about 80 percent of their value, and the event-study evidence shows that the market reacted most strongly to the failure of Lehman, the initial rejection of TARP and the announcements that addressed bank solvency. The crisis spread through dollar funding needs, common housing booms and the collapse of trade, and caused the deepest U.S. recession since the 1930s. Session 11 analyses the policy response.
+
+## Exercises
+
+:::{exercise} Cumulative abnormal returns around Lehman
+:label: ex-10-1
+Compute the cumulative abnormal return of the bank portfolio over the windows $[-1, +1]$, $[0, +5]$ and $[0, +10]$ trading days around 15 September 2008, and their $t$-statistics assuming independent daily abnormal returns. How sensitive are the results to estimating the market model on 2007 instead of 2005-2006? Why does the choice of estimation window matter more in a crisis?
+:::
+
+:::{solution} ex-10-1
+:class: dropdown
+```python
+def car(rr, day, a, b, alpha, beta, sigma):
+    i = rr.index.get_loc(pd.Timestamp(day))
+    ar = (rr.banks - alpha - beta * rr.market).iloc[i + a:i + b + 1]
+    return ar.sum(), ar.sum() / (sigma * np.sqrt(len(ar)))
+for est_win in [("2005-01", "2006-12"), ("2007-01", "2007-12")]:
+    e = r.loc[est_win[0]:est_win[1]]
+    b_, a_ = np.polyfit(e.market, e.banks, 1); s_ = (e.banks - a_ - b_ * e.market).std()
+    print(est_win, [tuple(round(x, 2) for x in car(r, "2008-09-15", a, b, a_, b_, s_)) for a, b in [(-1, 1), (0, 5), (0, 10)]])
+```
+In 2007 bank stocks already traded with a higher beta and much higher residual volatility, so both the expected returns and the denominators of the $t$-statistics change. Crisis periods violate the assumption that the parameters of the normal-return model are stable.
+:::
+
+:::{exercise} Liquidity or credit risk?
+:label: ex-10-2
+Compute the spread between the three-month financial commercial paper rate and the three-month asset-backed commercial paper rate from 2006 to 2009. What does this spread measure, and how did it behave in August 2007 and in September-October 2008?
+:::
+
+:::{solution} ex-10-2
+:class: dropdown
+```python
+s = (f["RIFSPPAAAD90NB"] - f["DCPF3M"]).dropna()
+s.rolling(5).mean().plot(); plt.axhline(0, color="grey"); plt.show()
+```
+Asset-backed paper traded at a premium to unsecured financial paper in August 2007: investors were more worried about the collateral of conduits than about the banks themselves. After Lehman, unsecured financial paper became relatively more expensive, as concern moved to the solvency of financial institutions.
+:::
+
+:::{exercise} A policy memo on Lehman
+:label: ex-10-3
+Write a 600-word memo, dated 12 September 2008, advising the Chairman of the Federal Reserve on whether to lend to Lehman Brothers if no private buyer is found. Use only information that was available at the time (the timeline file, the spreads and the bank-stock data up to 11 September 2008) and the readings of Sessions 2 and 4.
+:::
+
+:::{solution} ex-10-3
+:class: dropdown
+A good memo states the legal constraint (lending must be secured to the satisfaction of the Reserve Bank) and assesses Lehman's collateral; weighs the moral hazard created by repeated rescues after Bear Stearns and the GSEs against the risk of runs on money-market funds, dealers and AIG; applies Bagehot's distinction between illiquidity and insolvency; and proposes conditions (a wind-down, a loan against specific collateral, coordination with foreign authorities over the London subsidiary).
+:::

@@ -1,0 +1,278 @@
+#%% md
+# Session 3. The macroeconomics of crises
+
+Financial crises matter for most people because of what follows them: unemployment, lost income, higher taxes and public debt. This session asks why recessions associated with financial crises are deeper and longer than other recessions, and what this implies for policy. The approach is empirical first. Using the Jordà-Schularick-Taylor Macrohistory Database, we reproduce four regularities on 150 years of data for 18 advanced economies: financial recessions are deeper and recoveries slower; the credit accumulated in the preceding boom predicts the severity of the downturn; current accounts reverse; and public debt rises sharply. We then discuss the mechanisms (balance-sheet repair, sudden stops, the sovereign-bank nexus) and the constraints on monetary and fiscal policy.
+
+**Learning objectives.** After this session you should be able to:
+
+1. date business-cycle peaks in annual data and compare the paths of output after normal and financial recessions;
+2. estimate how the credit boom before a recession shapes its severity, and interpret the estimate;
+3. explain balance-sheet recessions, sudden stops, original sin and the sovereign-bank doom loop;
+4. explain why the zero lower bound constrains monetary policy after crises and summarise the evidence on fiscal multipliers in slumps;
+5. use the debt-dynamics equation to assess the sustainability of public debt after a crisis.
+
+**Key readings.** {cite:t}`JordaSchularickTaylor2013`; {cite:t}`MianSufiVerner2017`; {cite:t}`Calvo1998`; {cite:t}`ReinhartRogoff2009`, chapter 14; {cite:t}`FarhiTirole2018`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import statsmodels.formula.api as smf
+from crisislab import data, ews, lp, models, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.2f}".format
+
+#%% md
+## 1. Normal and financial recessions
+
+We follow the design of {cite:t}`JordaSchularickTaylor2013`. A business-cycle peak in annual data is a year in which real GDP per capita is higher than in the year before and the year after (`lp.annual_peaks`). A recession is *financial* if a systemic financial crisis starts within two years of the peak, and *normal* otherwise (`lp.classify_recessions`). Peaks during the two world wars and their immediate aftermath are excluded, because wartime output movements have different causes. We then trace the cumulative change in log real GDP per capita from the peak.
+
+#%% code
+j = data.jst().sort_values(["country", "year"]).reset_index(drop=True)
+j["start"] = j.groupby("country")["crisisJST"].transform(ews.crisis_starts)
+j["peak"] = j.groupby("country")["rgdpbarro"].transform(lp.annual_peaks)
+war = j.year.between(1913, 1919) | j.year.between(1938, 1947)
+j.loc[war, "peak"] = 0
+j["rtype"] = lp.classify_recessions(j, "country", "year", "peak", "start", window=2)
+j["fin"] = (j.rtype == "financial").astype(int)
+j["nor"] = (j.rtype == "normal").astype(int)
+
+print(j.groupby(np.where(j.year < 1940, "1870-1939", "1948-2020")).rtype.value_counts().unstack())
+
+#%% code
+def mean_path(df, col, horizons=range(0, 6)):
+    p = lp.event_paths(df, "country", "year", "rgdpbarro", col, horizons)
+    m, se = p.mean(), p.std() / np.sqrt(p.notna().sum())
+    return pd.DataFrame({"mean": m, "lo": m - 1.96 * se, "hi": m + 1.96 * se, "n": p.notna().sum()})
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
+for ax, (era, cond) in zip(axes, [("1870-1939", j.year < 1940), ("1948-2020", j.year > 1947)]):
+    for col, lab, c in [("nor", "Normal recessions", plotting.PALETTE[0]),
+                        ("fin", "Financial recessions", plotting.PALETTE[1])]:
+        m = mean_path(j[cond], col)
+        ax.plot(m.index, m["mean"], color=c, marker="o", ms=4, label=f"{lab} (n = {m.n.iloc[1]})")
+        ax.fill_between(m.index, m.lo, m.hi, color=c, alpha=0.15, lw=0)
+    ax.axhline(0, color=plotting.TEXT2, lw=0.8)
+    ax.set_title(era)
+    ax.set_xlabel("Years after the business-cycle peak")
+    ax.legend(loc="upper left")
+axes[0].set_ylabel("Change in log real GDP per capita (x100)")
+plotting.source_note(fig, "Mean paths with 95% intervals. Source: Jorda-Schularick-Taylor Macrohistory Database, R6; author's calculations.")
+plt.show()
+
+print(mean_path(j[j.year > 1947], "fin")["mean"].round(2).to_dict())
+print(mean_path(j[j.year > 1947], "nor")["mean"].round(2).to_dict())
+
+#%% md
+After 1945, normal recessions are short: output falls in the first year and is back above its peak by the second, growing about 8 percent above the peak after five years. Financial recessions are deeper and longer: output is still falling in the second year and only regains its pre-recession peak around the fifth year. Before 1940 the two kinds of recession look more alike, partly because normal recessions were themselves more severe in that period and partly because many interwar recessions coincided with deflation and the gold standard (Session 5). The postwar comparison, based on 25 financial recessions, has wide confidence intervals, but the gap of seven to eight percentage points of GDP per capita after five years is large relative to them.
+
+These are averages over episodes, not causal effects. A financial recession may be worse because the crisis impaired the banking system, or because the boom that preceded it left behind debts and misallocated capital that would have depressed output anyway. The next section separates the two by asking whether the size of the preceding credit boom predicts the depth of the recession, whether or not a crisis occurred.
+
+## 2. Credit booms and the depth of recessions
+
+For each peak we measure the credit boom as the average annual change in the ratio of bank loans to the non-financial private sector to GDP over the five years before the peak, in percentage points, demeaned across peaks (`xc`). We regress the cumulative change in GDP per capita from the peak to year $h$ on a financial-recession dummy and on the interaction of `xc` with each recession type:
+
+$$
+100\,(\ln y_{i,p+h} - \ln y_{i,p}) = \alpha_h + \beta_h\, F_{ip} + \gamma^N_h\, (x_{ip} \times N_{ip}) + \gamma^F_h\, (x_{ip} \times F_{ip}) + \varepsilon_{iph} ,
+$$
+
+where $F$ and $N$ indicate financial and normal recessions. This is a simplified version of the local-projection design of {cite:t}`JordaSchularickTaylor2013`, without controls for other macroeconomic variables.
+
+#%% code
+j["credit_gdp"] = j.tloans / j.gdp * 100
+j["dcy5"] = j.groupby("country")["credit_gdp"].transform(lambda s: (s - s.shift(5)) / 5)
+paths = lp.event_paths(j, "country", "year", "rgdpbarro", "peak", range(0, 6))
+paths.columns = [f"h{c}" for c in paths.columns]
+pk = j[j.peak == 1].merge(paths.reset_index(), on=["country", "year"])
+pk["xc"] = pk["dcy5"] - pk["dcy5"].mean()
+
+rows = []
+for h in range(1, 6):
+    r = smf.ols(f"h{h} ~ fin + xc:nor + xc:fin", data=pk).fit(cov_type="HC1")
+    rows.append({"h": h, **{f"{k}": v for k, v in r.params.items()},
+                 **{f"se_{k}": v for k, v in r.bse.items()}, "n": int(r.nobs)})
+tab = pd.DataFrame(rows).set_index("h")
+tab[["Intercept", "fin", "se_fin", "xc:nor", "se_xc:nor", "xc:fin", "se_xc:fin", "n"]]
+
+#%% md
+The intercept is the path of an average normal recession with an average credit boom. The coefficient on the financial dummy shows that financial recessions are about 3.5 percentage points deeper by years four and five, holding the credit boom at its average. The interaction terms show that the credit boom matters in both kinds of recession: one additional percentage point per year of growth in the credit-to-GDP ratio before the peak lowers the level of GDP per capita by roughly 0.2 to 0.5 percent from year two onwards, although the individual estimates become imprecise beyond year three. {cite:t}`JordaSchularickTaylor2013` reach the same conclusion with a richer design: the debt accumulated in the boom weighs on the recovery even when no crisis occurs, and more so when one does.
+
+### Household debt
+
+{cite:t}`MianSufiVerner2017` show for 30 countries since 1960 that a rise in household debt relative to GDP predicts lower GDP growth over the following three years, while a rise in business debt has a weaker effect. The next cell estimates the same relation on the JST data, with country fixed effects and standard errors clustered by country.
+
+#%% code
+j["hh"] = j.thh / j.gdp * 100
+j["bus"] = j.tbus / j.gdp * 100
+j["lgdp"] = np.log(j.rgdpbarro) * 100
+g = j.groupby("country")
+j["d_hh"] = j.hh - g.hh.shift(3)                  # change in household debt / GDP, t-3 to t (pp)
+j["d_bus"] = j.bus - g.bus.shift(3)               # change in business debt / GDP, t-3 to t (pp)
+j["growth_fwd"] = g.lgdp.shift(-3) - j.lgdp       # growth of real GDP per capita, t to t+3 (%)
+s = j[j.year >= 1960].dropna(subset=["growth_fwd", "d_hh", "d_bus"])
+r = smf.ols("growth_fwd ~ d_hh + d_bus + C(country)", data=s).fit(
+    cov_type="cluster", cov_kwds={"groups": pd.factorize(s.country)[0]})
+print(pd.DataFrame({"coef": r.params, "se": r.bse}).loc[["d_hh", "d_bus"]].round(3))
+print("Observations:", int(r.nobs))
+
+#%% md
+A rise of 10 percentage points in the household-debt-to-GDP ratio over three years is followed by growth about 1.9 percentage points lower over the next three years; the effect of business debt is about half as large and not statistically significant. The magnitude is close to the estimates of {cite:t}`MianSufiVerner2017` for their broader sample.
+
+## 3. Balance-sheet recessions
+
+Why should debt depress output after the boom? The **balance-sheet recession** view {cite:p}`Koo2009` starts from the observation that after an asset-price collapse, households and firms with debts larger than the value of their assets shift from maximising profit or consumption to minimising debt. They use their income to repay debt rather than to spend or invest, even at very low interest rates. When many agents do so at the same time, aggregate demand falls, incomes fall, and repayment becomes harder: the paradox of thrift applied to balance sheets. Koo developed the argument for Japan after 1990, where corporate borrowing fell sharply despite near-zero interest rates.
+
+{cite:t}`MianSufi2014` give the household version for the United States after 2006. Counties where household leverage was highest before the crisis experienced the largest falls in house prices, consumption and employment in non-tradable sectors. Because the marginal propensity to consume out of wealth is higher for indebted, lower-wealth households, the fall in house prices reduced spending by much more than an equal loss spread evenly across the population would have. {cite:t}`EggertssonKrugman2012` formalise the mechanism: a sudden tightening of borrowing limits forces debtors to cut spending, savers must spend more to keep demand stable, which requires a fall in the real interest rate that may be impossible at the zero lower bound.
+
+Three implications follow for policy. Monetary policy is weaker, because lower rates do not induce over-indebted agents to borrow. Fiscal policy is stronger, because public spending replaces private spending that is not coming back soon. And debt restructuring, which transfers resources from savers with low spending propensities to debtors with high ones, can support demand; its absence after 2008 is a recurring theme of {cite:t}`MianSufi2014`.
+
+## 4. Capital flows and sudden stops
+
+For economies that borrow abroad, the boom is often financed by capital inflows, and the crisis begins when the inflows stop. {cite:t}`Calvo1998` called this a **sudden stop**. The current account identity makes the consequence mechanical: if foreign financing falls from 5 percent of GDP to zero, absorption must fall by 5 percent of GDP unless reserves are drawn down. The adjustment is achieved by a fall in imports and domestic demand and, if prices are slow to move, a fall in output. The exchange rate depreciates, which is part of the adjustment, but it also raises the domestic value of foreign-currency debt.
+
+This is why **currency mismatches** are central. {cite:t}`EichengreenHausmann1999` used the term **original sin** for the inability of most emerging economies to borrow abroad in their own currency. A country whose banks, firms or government owe dollars while earning domestic currency suffers a balance-sheet loss when the currency falls, which turns a sudden stop into a banking and sometimes a sovereign crisis. The Asian crisis of 1997-1998 is the textbook case (Session 7). The share of emerging-market sovereign debt issued in local currency has risen substantially since the early 2000s, but foreign investors who buy that debt can still sell it quickly, so the risk has partly moved to the investors' side rather than disappeared.
+
+The JST data show the reversal of the current account around systemic crises in advanced economies after 1945.
+
+#%% code
+j["ca_gdp"] = j.ca / j.gdp * 100
+post = j[j.year > 1945]
+ca = lp.event_paths(post, "country", "year", "ca_gdp", "start", range(-4, 6), log=False, scale=1.0)
+debt = lp.event_paths(post, "country", "year", "debtgdp", "start", range(0, 6), log=False, scale=100.0)
+rate = lp.event_paths(post, "country", "year", "stir", "start", range(-2, 6), log=False, scale=1.0)
+
+fig, axes = plt.subplots(1, 3, figsize=(11, 3.4))
+for ax, (p, title, ylab) in zip(axes, [(ca, "Current account", "pp of GDP, relative to crisis year"),
+                                       (debt, "Public debt", "pp of GDP, relative to crisis year"),
+                                       (rate, "Short-term interest rate", "pp, relative to crisis year")]):
+    m = p.mean()
+    se = p.std() / np.sqrt(p.notna().sum())
+    ax.plot(m.index, m, marker="o", ms=4, color=plotting.PALETTE[0])
+    ax.fill_between(m.index, m - 1.96 * se, m + 1.96 * se, alpha=0.15, color=plotting.PALETTE[0], lw=0)
+    ax.axhline(0, color=plotting.TEXT2, lw=0.8)
+    ax.axvline(0, color=plotting.TEXT2, lw=0.8, ls="--")
+    ax.set_title(title)
+    ax.set_xlabel("Years from crisis start")
+    ax.set_ylabel(ylab)
+plotting.source_note(fig, f"Means over {len(ca)} systemic crises in 18 advanced economies, 1946-2020, with 95% intervals. Source: JST Macrohistory Database.")
+plt.show()
+
+print("Current account (relative to t=0):", ca.mean().round(2).to_dict())
+print("Public debt (relative to t=0):    ", debt.mean().round(1).to_dict())
+
+#%% md
+Over the four years before a crisis the current account deteriorates by about 2.5 percentage points of GDP; after the crisis it improves by more than 3.5 points within five years. The reversal is smaller and slower than in emerging-market sudden stops, where swings of 5 to 10 percent of GDP within a year are common, because advanced economies borrow mostly in their own currency and their central banks can provide liquidity in that currency.
+
+## 5. Public debt and the sovereign-bank nexus
+
+Public debt rises by about 23 percentage points of GDP in the five years after the average postwar crisis in the JST sample, in line with the large increases documented by {cite:t}`ReinhartRogoff2009`. The direct cost of bank rescues is only part of the increase (Session 1 showed a median of about 7 percent of GDP); the rest comes from the fall in tax revenue, automatic stabilisers, discretionary stimulus and the fall in nominal GDP, which raises the ratio mechanically.
+
+When the sovereign is itself vulnerable, the banking crisis and the public finances can feed each other in a **doom loop** (or diabolic loop). Three channels link them {cite:p}`AcharyaDrechslerSchnabl2014,FarhiTirole2018`.
+
+The first is **bailouts and guarantees**: rescuing banks transfers their losses to the sovereign, raising its debt and its risk of default, and Ireland's guarantee of almost all bank liabilities in September 2008 is the extreme example (Session 12). The second is **sovereign exposures**: banks hold large amounts of their own government's bonds, which regulators treat as risk-free, so a fall in the value of these bonds weakens banks' capital and their access to collateralised funding. The third is **implicit guarantees**: bank creditors price the expectation of public support, so when the sovereign's capacity to provide it is in doubt, bank funding costs rise with the sovereign's.
+
+{cite:t}`AcharyaDrechslerSchnabl2014` show that after the 2008 bank bailouts, sovereign and bank credit default swap spreads in the euro area moved together in a way consistent with this feedback. The loop is particularly dangerous in a monetary union, where the national central bank cannot act as lender of last resort to its own government, an argument developed by {cite:t}`DeGrauwe2012` and examined in Session 12.
+
+### Debt dynamics
+
+The evolution of the public-debt-to-GDP ratio $b_t$ is given by the debt-dynamics equation
+
+$$
+b_{t+1} = \frac{1 + r_t}{1 + g_t}\, b_t - pb_{t+1},
+$$
+
+where $r$ is the effective nominal interest rate on debt, $g$ nominal GDP growth and $pb$ the primary balance (surplus positive). The ratio is stable when the primary balance equals $b\,(r - g)/(1 + g)$. After a crisis, $g$ falls and, for a vulnerable sovereign, $r$ rises, so the stabilising primary balance rises exactly when the economy can least afford fiscal tightening.
+
+#%% code
+years = 10
+scenarios = {
+    "r = 3%, g = 4%, primary balance 0": dict(r=0.03, g=0.04, pb=0.0),
+    "r = 5%, g = 1%, primary balance 0": dict(r=0.05, g=0.01, pb=0.0),
+    "r = 5%, g = 1%, primary balance +3%": dict(r=0.05, g=0.01, pb=0.03),
+    "r = 7%, g = -2% for 3 years, then 5% and 2%; pb +2%": dict(
+        r=[0.07] * 3 + [0.05] * 7, g=[-0.02] * 3 + [0.02] * 7, pb=0.02),
+}
+fig, ax = plt.subplots()
+for (lab, sc), c in zip(scenarios.items(), plotting.PALETTE):
+    ax.plot(models.debt_path(1.1, sc["r"], sc["g"], sc["pb"], years) * 100, color=c, label=lab)
+ax.set_xlabel("Years")
+ax.set_ylabel("Public debt, % of GDP")
+ax.set_title("Debt dynamics from an initial ratio of 110% of GDP")
+ax.legend(loc="upper left", fontsize=8)
+plt.show()
+print("Stabilising primary balance at b = 110%, r = 5%, g = 1%:",
+      f"{models.stabilizing_primary_balance(1.1, 0.05, 0.01):.1%} of GDP")
+
+#%% md
+## 6. Monetary policy at the zero lower bound
+
+Short-term interest rates fall by more than 3.5 percentage points in the five years after the average postwar crisis in the JST data. When the pre-crisis rate is low, this cut is not available: nominal rates cannot fall much below zero, because investors can hold cash instead. {cite:t}`Krugman1998` revived Keynes's idea of a liquidity trap to explain Japan in the 1990s: when the natural real interest rate, the rate that would balance saving and investment at full employment, is negative and inflation expectations are low, monetary policy cannot bring the real rate down far enough. {cite:t}`EggertssonWoodford2003` showed that a central bank in this situation can still influence demand by committing to keep rates low after the trap ends, raising expected inflation and lowering long-term real rates (forward guidance).
+
+After 2008 central banks used three tools beyond rate cuts: forward guidance; large-scale asset purchases (quantitative easing), which lower term premia and support asset prices; and, in the euro area, Japan, Switzerland and Scandinavia, negative policy rates. Session 11 examines the evidence on their effects. The broader lesson is that the zero lower bound makes post-crisis recessions longer when it binds, which strengthens the case for fiscal policy.
+
+## 7. Fiscal policy in slumps
+
+Whether fiscal stimulus is effective after a crisis depends on the size of the multiplier, the change in output per unit of additional public spending. Theory predicts larger multipliers when monetary policy does not offset the stimulus (at the zero lower bound or in a fixed exchange rate regime), when many households are credit constrained, and when there is slack. {cite:t}`AuerbachGorodnichenko2012` estimate multipliers above 1.5 in U.S. recessions and close to zero in expansions. {cite:t}`RameyZubairy2018`, using a longer U.S. sample with military-news shocks, find multipliers below 1 in both states and little evidence of state dependence, except possibly at the zero lower bound. The disagreement remains open, and turns on identification and on how slack is measured.
+
+The European experience after 2010 gave a natural test. {cite:t}`BlanchardLeigh2013` found that forecasters, including the IMF, systematically underpredicted the output losses of countries that consolidated more, which implies that the multipliers in force were substantially larger than the 0.5 assumed in the forecasts. {cite:t}`JordaTaylor2016` find, using a local-projection design on a panel of advanced economies, that fiscal consolidation in a slump has much larger output costs than in a boom. Austerity during a balance-sheet recession can therefore raise the debt-to-GDP ratio in the short run, by lowering GDP faster than it lowers debt; Session 12 discusses the euro-area case.
+
+Against this, fiscal space is finite. A sovereign whose debt is already high, whose $r - g$ is positive, or who borrows in a currency it cannot issue, may face rising borrowing costs if it expands spending, which can offset the stimulus. The policy question is therefore not "stimulus or austerity" in general but how much space each sovereign has and how to use it, a question that the euro area and many emerging economies faced in very different ways.
+
+## 8. Summary
+
+Recessions associated with financial crises are deeper and longer than other recessions. On the JST data, output per capita five years after a postwar financial recession is seven to eight percentage points lower than after a normal one, and the credit boom before the peak predicts the depth of both kinds of recession. Household debt in particular predicts weak subsequent growth. The mechanisms include balance-sheet repair by over-indebted households and firms, sudden stops of capital inflows with currency mismatches, and a feedback loop between banks and sovereigns. Public debt rises by more than 20 percentage points of GDP within five years of a crisis, while interest rates hit their lower bound. Part II applies these mechanisms to historical crises.
+
+## Exercises
+
+:::{exercise} Recovery horizon
+:label: ex-3-1
+Extend the comparison of normal and financial recessions to ten years after the peak for the post-1947 sample. In how many financial recessions is GDP per capita still below its peak after six years? Compare with the finding of {cite:t}`ReinhartRogoff2014` that it takes about eight years on average to recover pre-crisis income after a systemic banking crisis. Why might the two answers differ?
+:::
+
+:::{solution} ex-3-1
+:class: dropdown
+```python
+p = lp.event_paths(j[j.year > 1947], "country", "year", "rgdpbarro", "fin", range(0, 11))
+print(p.mean().round(2).to_dict())
+print("below peak after 6 years:", int((p[6] < 0).sum()), "of", int(p[6].notna().sum()))
+```
+Reinhart and Rogoff measure the time from the pre-crisis peak to the return to that peak, over 100 crises including emerging economies, the interwar period and episodes with double dips. The JST sample is limited to advanced economies after 1947, where policy responses were stronger and output volatility lower.
+:::
+
+:::{exercise} Which debt matters?
+:label: ex-3-2
+Re-estimate the household-debt regression with year fixed effects in addition to country fixed effects. What does including year effects remove from the estimate, and how does the coefficient on household debt change?
+:::
+
+:::{solution} ex-3-2
+:class: dropdown
+```python
+r2 = smf.ols("growth_fwd ~ d_hh + d_bus + C(country) + C(year)", data=s).fit(
+    cov_type="cluster", cov_kwds={"groups": pd.factorize(s.country)[0]})
+r2.params[["d_hh", "d_bus"]], r2.bse[["d_hh", "d_bus"]]
+```
+Year effects absorb common global shocks, such as the 2008 crisis that followed household debt booms in several countries at once, so the coefficient is identified only from differences between countries in the same year. A smaller coefficient indicates that part of the baseline relation reflects the global cycle.
+:::
+
+:::{exercise} A debt-stabilising programme
+:label: ex-3-3
+A country enters a crisis with public debt of 80 percent of GDP. Bank recapitalisation adds 15 percent of GDP immediately. Over the next three years nominal growth is -1 percent and the effective interest rate is 4 percent, then growth recovers to 3 percent and the interest rate stays at 4 percent. What constant primary surplus from year 4 onwards stabilises the debt ratio at its year-3 level? What would happen with a primary balance of zero?
+:::
+
+:::{solution} ex-3-3
+:class: dropdown
+```python
+b3 = models.debt_path(0.95, 0.04, -0.01, 0.0, 3).iloc[-1]
+pb = models.stabilizing_primary_balance(b3, 0.04, 0.03)
+print(f"debt after 3 years {b3:.1%}; stabilising surplus {pb:.2%} of GDP")
+print(models.debt_path(b3, 0.04, 0.03, 0.0, 10).round(3).to_dict())
+```
+Debt reaches about 110 percent of GDP after three years; the stabilising surplus is about 1.1 percent of GDP. With a zero primary balance the ratio keeps rising, by roughly one percentage point a year.
+:::

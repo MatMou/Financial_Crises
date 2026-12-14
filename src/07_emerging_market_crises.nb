@@ -1,0 +1,273 @@
+#%% md
+# Session 7. Currency crises and the emerging-market crises of the 1990s
+
+The 1990s were the decade of currency crises. Within seven years, speculative attacks broke the European Exchange Rate Mechanism (1992-1993), Mexico (1994-1995), Thailand, Indonesia, Korea and Malaysia (1997-1998), Russia (1998) and Brazil (1999), and the near-failure of the hedge fund Long-Term Capital Management (1998) threatened markets in the United States. Each episode inspired a new generation of models. This session presents the three generations of currency-crisis models and applies them to the episodes, then discusses contagion and the reform of the international financial architecture.
+
+**Learning objectives.** After this session you should be able to:
+
+1. derive the timing of a speculative attack in the first-generation model of Krugman and Flood-Garber;
+2. explain how self-fulfilling attacks arise in second-generation models and apply the argument to the ERM crisis;
+3. explain the role of currency and maturity mismatches in third-generation models and in the Asian crisis;
+4. assess the debate between the "fundamentals" and "panic" views of the Asian crisis using exchange-rate and credit-gap data;
+5. distinguish contagion from interdependence and explain the Forbes-Rigobon correction;
+6. evaluate the policy responses: IMF programmes, capital controls and reserve accumulation.
+
+**Key readings.** {cite:t}`Krugman1979`; {cite:t}`FloodGarber1984`; {cite:t}`Obstfeld1996`; {cite:t}`RadeletSachs1998`; {cite:t}`CorsettiPesentiRoubini1999`; {cite:t}`ForbesRigobon2002`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, models, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.2f}".format
+
+#%% md
+## 1. First-generation models: inconsistent policies
+
+{cite:t}`Krugman1979`, building on work on speculative attacks on commodity price-stabilisation schemes, explained currency crises as the inevitable end of a fixed exchange rate that is inconsistent with domestic policy. A government that finances deficits by domestic credit creation while pegging the exchange rate loses reserves steadily, because the extra money is exchanged for foreign currency at the central bank. The crisis comes before reserves would have run out gradually: speculators anticipate the collapse and attack when doing so involves no capital loss.
+
+{cite:t}`FloodGarber1984` gave a linear version with a closed-form solution. Money supply equals domestic credit plus reserves, $M_t = D_t + R_t$, and domestic credit grows at a constant rate, $D_t = D_0 + \mu t$. Money demand is $M_t = \beta S_t - \alpha \dot S_t$: it rises with the price level, which follows the exchange rate $S$, and falls with expected depreciation, which raises the nominal interest rate. Under the peg $S = \bar S$, so $R_t = \beta \bar S - D_t$ falls at rate $\mu$. The **shadow exchange rate** $\tilde S_t$ is the floating rate that would prevail if reserves were exhausted at $t$; solving the money-market equation with $R = 0$ gives
+
+$$
+\tilde S_t = \frac{1}{\beta}\left(D_t + \frac{\alpha \mu}{\beta}\right).
+$$
+
+Speculators attack when the shadow rate reaches the peg. Before that date, buying the reserves would mean buying foreign currency that would then lose value; after it, the reserves would be bought at a price below their post-collapse value, which is an arbitrage opportunity. Competition among speculators therefore pins the attack at $\tilde S_T = \bar S$:
+
+$$
+T = \frac{R_0}{\mu} - \frac{\alpha}{\beta}.
+$$
+
+The attack comes $\alpha/\beta$ periods before reserves would have been exhausted gradually, and at that moment the remaining stock, $\alpha\mu/\beta$, is lost in a single day. The exchange rate does not jump: it moves continuously from the peg onto the shadow path.
+
+#%% code
+fg = models.flood_garber(R0=50, mu=2, alpha=10, beta=2, S_bar=100)
+path = fg["path"]
+fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.6))
+axes[0].plot(path.t, path.reserves, color=plotting.PALETTE[0], label="Reserves")
+axes[0].plot(path.t, np.maximum(50 - 2 * path.t, 0), color=plotting.TEXT2, ls="--", lw=1,
+             label="Reserves without an attack")
+axes[0].set_title("Foreign-exchange reserves")
+axes[0].legend(loc="upper right")
+axes[1].plot(path.t, path.shadow_rate, color=plotting.TEXT2, ls="--", lw=1, label="Shadow floating rate")
+axes[1].plot(path.t, path.exchange_rate, color=plotting.PALETTE[1], label="Exchange rate")
+axes[1].set_title("Exchange rate (domestic currency per dollar)")
+axes[1].legend(loc="upper left")
+for ax in axes:
+    ax.axvline(fg["T"], color=plotting.TEXT2, lw=0.8)
+    ax.set_xlabel("Time")
+plt.show()
+print(f"Attack time T = {fg['T']:.1f}; reserves lost in the attack = {fg['jump']:.1f}; gradual exhaustion at {50 / 2:.1f}")
+
+#%% md
+The first-generation model fits crises driven by fiscal and monetary indiscipline, such as several Latin American devaluations of the 1970s and 1980s. It also predicts that crises should be preceded by visible deterioration in fundamentals, which provided the motivation for the early-warning indicators of Session 16. It does not fit the crises of the 1990s well: the ERM countries had no monetised deficits, and the Asian economies had fiscal surpluses or small deficits before 1997.
+
+## 2. Second-generation models: self-fulfilling attacks
+
+{cite:t}`Obstfeld1994` and {cite:t}`Obstfeld1996` treat the government as an optimising agent that weighs the benefits of the peg (credibility, low inflation) against its costs (high interest rates and unemployment needed to defend it). The cost of defence depends on market expectations: if markets expect a devaluation, the interest rate needed to keep capital from leaving rises, which raises the cost of defending and can make the devaluation rational. Expectations can therefore be self-fulfilling.
+
+A minimal version shows the range of multiple equilibria. Let $u$ be a shock to the economy (higher $u$ means weaker fundamentals) and $\varepsilon^e$ the expected devaluation. Defending requires an interest-rate premium equal to $\varepsilon^e$, with an output cost $\kappa(u + \varepsilon^e)$. Abandoning the peg costs $C$ in lost credibility. The government defends if $\kappa(u + \varepsilon^e) < C$. If markets expect no devaluation, it defends whenever $u < C/\kappa$; if they expect a devaluation of size $d$, it defends only if $u < C/\kappa - d$. For fundamentals between these thresholds, both outcomes are equilibria.
+
+#%% code
+kappa, C, d = 1.0, 10.0, 4.0
+u = np.linspace(0, 14, 300)
+fig, ax = plt.subplots(figsize=(8.5, 3.2))
+ax.axvspan(0, C / kappa - d, color=plotting.PALETTE[2], alpha=0.25, lw=0)
+ax.axvspan(C / kappa - d, C / kappa, color=plotting.PALETTE[3], alpha=0.35, lw=0)
+ax.axvspan(C / kappa, 14, color=plotting.PALETTE[7], alpha=0.25, lw=0)
+for x, lab in [((C / kappa - d) / 2, "Peg survives\nwhatever markets expect"),
+               (C / kappa - d / 2, "Multiple equilibria:\nan attack succeeds\nif markets coordinate on it"),
+               ((C / kappa + 14) / 2, "Devaluation\nwhatever markets expect")]:
+    ax.text(x, 0.5, lab, ha="center", va="center", fontsize=9, color=plotting.TEXT)
+ax.set_yticks([])
+ax.grid(False)
+ax.set_xlim(0, 14)
+ax.set_xlabel("Weakness of fundamentals, u (cost of defending without an attack)")
+ax.set_title(f"Second-generation model with kappa = {kappa}, C = {C}, expected devaluation d = {d}")
+plt.show()
+
+#%% md
+**The ERM crisis of 1992-1993** fits this framework. German reunification in 1990 was financed by fiscal deficits, and the Bundesbank raised interest rates to contain inflation. Under the Exchange Rate Mechanism, other members had to match German rates although their economies were weakening; Britain, which had joined in October 1990, was in recession. The Danish rejection of the Maastricht Treaty in June 1992 raised doubts about monetary union and hence about the commitment to the parities. On 16 September 1992 ("Black Wednesday"), the Bank of England raised its rate from 10 to 12 percent and announced a further rise to 15 percent, but the government suspended sterling's membership the same evening; the lira left the next day. In August 1993 the bands were widened to plus or minus 15 percent, which ended the narrow-band system. Neither country had the monetised deficits of the first-generation model; what made the pegs vulnerable was the high cost of defending them in a recession, which markets could see. Global-games models (Session 2) refine the analysis: with noisy private information, the multiplicity disappears and the probability of an attack depends continuously on fundamentals and on how much speculators can stake {cite:p}`MorrisShin1998`.
+
+## 3. Third-generation models: balance sheets and banks
+
+The Asian crisis did not fit either generation well. The affected economies had fiscal surpluses, moderate inflation and high growth; their governments had no obvious incentive to devalue. Third-generation models locate the problem in private balance sheets. {cite:t}`KrugmanCurrency1999` and {cite:t}`ChangVelasco2001` combine two mismatches. A **currency mismatch** arises when firms and banks borrow in dollars and earn in domestic currency: a depreciation lowers their net worth, which by the financial-accelerator logic of Session 2 reduces investment and output, which justifies a further depreciation. A **maturity mismatch** arises when banks fund long-term domestic loans with short-term foreign borrowing: if foreign lenders refuse to roll over, the banks face a run in foreign currency that the central bank, with limited reserves, cannot stop. In this view the currency crisis and the banking crisis are two faces of the same run, a twin crisis in the sense of {cite:t}`KaminskyReinhart1999`.
+
+Net worth in domestic currency of a firm with domestic-currency assets $A$ and dollar debt $D^{\$}$ is $N = A - S\,D^{\$}$. A doubling of $S$, which happened to the baht and the won within six months, wipes out the net worth of any firm whose dollar debt exceeds half of its assets measured at the old exchange rate.
+
+## 4. The Asian crisis of 1997-1998
+
+### 4.1 The boom
+
+Through the first half of the 1990s, capital flowed into Southeast Asia and Korea on a large scale, encouraged by high growth, financial liberalisation and pegs to the dollar that seemed to remove exchange-rate risk. Thailand's establishment of the Bangkok International Banking Facility in 1993 allowed banks to borrow offshore in dollars and lend domestically. Much of the inflow was short-term bank lending. The BIS credit-to-GDP gap shows how unevenly the domestic credit boom was distributed.
+
+#%% code
+gaps = data.bis_credit_gap(["TH", "MY", "KR", "ID", "MX"]).xs("gap", axis=1, level=1)
+names = {"TH": "Thailand", "MY": "Malaysia", "KR": "Korea", "ID": "Indonesia", "MX": "Mexico"}
+fig, ax = plt.subplots()
+for (c, s), col in zip(gaps.loc["1988":"2002"].items(), plotting.PALETTE):
+    ax.plot(s.index, s, color=col, label=names[c])
+ax.axhline(10, color=plotting.TEXT2, ls="--", lw=1)
+ax.text(pd.Timestamp("1988-06-30"), 11, "Basel III threshold, 10 pp", fontsize=8)
+plotting.mark_events(ax, {"1994-12-20": "Mexico devalues", "1997-07-02": "Baht floated"}, y=0.25)
+ax.axhline(0, color=plotting.TEXT2, lw=0.8)
+ax.set_ylabel("Credit-to-GDP gap, pp")
+ax.set_title("Credit-to-GDP gaps before the Tequila and Asian crises")
+ax.legend(loc="upper left")
+plotting.source_note(fig, "Source: BIS credit-to-GDP gaps (one-sided HP trend, lambda = 400,000).")
+plt.show()
+gaps.loc["1996-12-31"].rename(names).round(1)
+
+#%% md
+Thailand and Malaysia had very large credit gaps before 1997, in Thailand's case above 30 percentage points of GDP, far above anything recorded in advanced economies before 2008. Korea and Indonesia did not: Korea's vulnerability lay in the leverage of its industrial conglomerates (chaebol) and in the short-term foreign borrowing of its merchant banks, and Indonesia's in unhedged dollar borrowing by firms and a weak, politically connected banking system. A single early-warning indicator would have flagged Thailand and missed Korea, a point Session 16 develops. The spikes in 1998, Indonesia's above 70 points, are not booms: GDP collapsed and the depreciation raised the domestic-currency value of dollar loans, so the ratio of credit to GDP jumped while lending was in fact contracting. A gap measured during or after a crisis is a symptom, not a warning.
+
+### 4.2 The collapse
+
+Thailand's peg came under attack in early 1997, as export growth slowed and finance companies exposed to property failed. The Bank of Thailand defended the baht by selling dollars forward, which hid the depletion of its usable reserves; on 2 July 1997 it floated the currency. The attack spread to the Philippines, Malaysia and Indonesia within weeks, and to Korea in the autumn, after the fall of the Hong Kong stock market in October. In December 1997 Korea's usable reserves were close to exhausted, and foreign banks were refusing to roll over short-term loans; the crisis was stopped only when the major creditor banks agreed, under pressure from their governments, to roll over and then restructure their claims.
+
+#%% code
+fx = pd.concat([data.fred(s) for s in ["EXTHUS", "CCUSMA02IDM618N", "EXKOUS", "EXMAUS"]], axis=1, sort=True)
+fx.columns = ["Thai baht", "Indonesian rupiah", "Korean won", "Malaysian ringgit"]
+val = (fx.loc["1997-06-01"] / fx.loc["1996-01":"1999-12"]) * 100        # dollar value, June 1997 = 100
+fig, ax = plt.subplots()
+for (lab, s), col in zip(val.items(), plotting.PALETTE):
+    ax.plot(s.index, s, color=col, label=lab)
+ax.axhline(100, color=plotting.TEXT2, lw=0.8)
+ax.set_ylabel("Dollar value of the currency, June 1997 = 100")
+ax.set_title("Asian currencies against the dollar, 1996-1999 (monthly averages)")
+ax.legend(loc="lower left")
+plotting.source_note(fig, "Sources: Federal Reserve H.10 and OECD (rupiah) via FRED.")
+plt.show()
+print("Largest fall in dollar value from June 1997 (monthly averages):")
+print((val.loc["1997-07":"1999-12"].min() - 100).round(1).to_dict())
+
+#%% md
+At their monthly lows, the baht and the won had lost about half of their dollar value and the rupiah more than 80 percent. The real consequences were severe: GDP fell in 1998 by about 13 percent in Indonesia, 7 to 8 percent in Thailand and Malaysia and 5 percent in Korea, and the systemic banking crises that followed had fiscal costs that Session 1 showed to be among the highest on record (57 percent of GDP for Indonesia and 44 percent for Thailand in the Laeven-Valencia data).
+
+### 4.3 Fundamentals or panic?
+
+Two interpretations framed the debate. {cite:t}`CorsettiPesentiRoubini1999` emphasise fundamental weaknesses: implicit government guarantees encouraged excessive investment and risk-taking by banks and firms (moral hazard), current-account deficits were financed by short-term debt, and the property boom and weak supervision left banking systems fragile. {cite:t}`RadeletSachs1998` emphasise panic: the economies were solvent but illiquid, with short-term foreign debt exceeding reserves; a creditor run, triggered by Thailand and amplified by the closure of banks and the austerity required in early IMF programmes, turned a liquidity problem into a solvency problem. They report that net private capital flows to the five most affected economies swung from a large inflow in 1996 to an outflow in 1997, a reversal of about 11 percent of their combined GDP.
+
+The two views are less opposed than they appear. Fundamental weaknesses determined which countries were vulnerable; the self-fulfilling dynamics of a creditor run determined the timing and the severity. The ratio of short-term external debt to reserves, which captures exposure to a run, became one of the most reliable predictors of currency crises in subsequent empirical work.
+
+## 5. Mexico, Russia, LTCM and Brazil
+
+**Mexico, 1994-1995.** Mexico had pegged the peso within a crawling band and financed a current-account deficit of about 7 percent of GDP with portfolio inflows. In 1994, after the Chiapas uprising and the assassination of a presidential candidate, inflows dried up. To retain investors, the government replaced peso-denominated short-term debt with tesobonos, short-term bonds indexed to the dollar, while reserves fell. On 20 December 1994 the peso was devalued, and two days later it floated; it lost about half of its dollar value within three months. With dollar-indexed debt larger than reserves, Mexico faced a self-fulfilling debt run of the type modelled by {cite:t}`ColeKehoe2000`. A package of about 50 billion dollars from the U.S. Treasury's Exchange Stabilization Fund and the IMF allowed the tesobonos to be repaid, and Mexico repaid the U.S. loans ahead of schedule, but output fell by about 6 percent in 1995 and the banking system needed a costly rescue. The sell-off in other Latin American markets was named the "Tequila effect".
+
+**Russia and LTCM, 1998.** Russia ran large fiscal deficits financed by short-term ruble bonds (GKOs) held partly by foreign investors, and defended a crawling peg. On 17 August 1998 it devalued the ruble, defaulted on its domestic debt and declared a moratorium on private external payments. The default of a nuclear power that many had considered too important to fail triggered a global flight to liquidity and quality. Spreads on risky and illiquid assets widened sharply everywhere. Long-Term Capital Management, a hedge fund that had bet on the convergence of such spreads with balance-sheet leverage of about 25 times its capital, lost most of its equity in August and September. Because its counterparties held large offsetting positions, a disorderly liquidation would have forced fire sales across markets. On 23 September 1998 the Federal Reserve Bank of New York convened its main creditors, and fourteen institutions recapitalised the fund with about 3.6 billion dollars in exchange for control. The Federal Reserve cut rates three times between late September and November.
+
+#%% code
+d = data.fred(["DBAA", "DGS10"]).loc["1997-06":"1999-06"].dropna()
+spread = d["DBAA"] - d["DGS10"]
+fig, ax = plt.subplots()
+ax.plot(spread.index, spread, color=plotting.PALETTE[0], lw=1.2)
+plotting.mark_events(ax, {"1998-08-17": "Russian default", "1998-09-23": "LTCM recapitalised",
+                          "1998-10-15": "Intermeeting Fed cut"}, y=0.97)
+ax.set_ylabel("Percentage points")
+ax.set_title("Moody's Baa corporate yield minus 10-year Treasury yield, 1997-1999")
+plotting.source_note(fig, "Source: Moody's and Federal Reserve H.15 via FRED (daily).")
+plt.show()
+
+#%% md
+The spread rose by about a percentage point between the summer and mid-October 1998, a large move for U.S. investment-grade credit, without any change in U.S. default risk. The episode foreshadowed 2007-2008: leveraged positions in assets that were liquid in normal times, financed by short-term borrowing from dealers, could become unsaleable all at once. **Brazil** followed in January 1999, when it abandoned its crawling peg after a year of capital outflows, but with less damage, in part because its banks and firms had hedged much of their dollar exposure through government-issued dollar-indexed debt.
+
+## 6. Contagion
+
+The crises of the 1990s spread across countries with weak trade links. Economists distinguish several channels. **Common shocks** affect many countries at once (U.S. interest rates, commodity prices). **Trade links** transmit devaluations through competitiveness. **Financial links** transmit losses when common creditors, such as Japanese banks in Asia, retrench across all their borrowers {cite:p}`KaminskyReinhart2000`, or when investors facing losses or margin calls in one market sell assets in others. **Wake-up calls** occur when a crisis in one country leads investors to reassess others with similar characteristics.
+
+Measuring contagion requires care. A common test compares correlations of asset returns between tranquil and crisis periods: a rise is interpreted as contagion. {cite:t}`ForbesRigobon2002` show that correlation coefficients rise mechanically when the volatility of the source market increases, even if the transmission mechanism is unchanged. If the variance of the source market's returns rises by a factor $1 + \delta$ during the crisis, the crisis-period correlation $\rho_c$ must be adjusted to
+
+$$
+\rho^* = \frac{\rho_c}{\sqrt{1 + \delta\,(1 - \rho_c^2)}} .
+$$
+
+After the adjustment, they find little evidence of contagion in the 1987 crash, the Mexican crisis and the Asian crisis, only "interdependence": strong links that exist in all periods.
+
+#%% code
+rho_c = np.linspace(0.1, 0.9, 9)
+for delta in [1, 3, 9]:
+    adj = rho_c / np.sqrt(1 + delta * (1 - rho_c ** 2))
+    print(f"variance x{1 + delta:>2}: crisis correlation {np.round(rho_c, 1)} -> adjusted {np.round(adj, 2)}")
+
+#%% md
+A crisis-period correlation of 0.6 observed when volatility in the source market is four times its tranquil level corresponds to an adjusted correlation of about 0.35. Whether such adjustments are appropriate is itself debated, since they assume no omitted common shocks and no endogeneity, but they make clear that a rise in correlation alone is weak evidence of contagion.
+
+## 7. Policy responses and the new architecture
+
+**IMF programmes.** The IMF lent unprecedented amounts: about 17 billion dollars for Thailand in August 1997, about 40 billion for Indonesia, and 57 billion for Korea in December 1997, including bilateral contributions. The programmes required high interest rates to stabilise currencies, fiscal tightening, the closure of insolvent banks and structural reforms. Critics, including {cite:t}`Stiglitz2002`, argued that fiscal tightening was unnecessary for countries without fiscal problems, that bank closures without deposit guarantees (in Indonesia in November 1997) triggered runs, and that structural conditions went far beyond what the crisis required. The IMF itself later acknowledged that some fiscal targets had been too tight.
+
+**Capital controls.** Malaysia rejected an IMF programme and imposed controls on capital outflows in September 1998, while pegging the ringgit. {cite:t}`KaplanRodrik2002` argue that Malaysia's recovery was at least as fast as that of comparable countries under IMF programmes, with smaller output losses; others note that the controls came after the worst of the crisis. Chile's unremunerated reserve requirement on inflows in the 1990s became the standard example of controls designed to lengthen the maturity of inflows. The IMF's position evolved: in 2012 it adopted an "institutional view" accepting capital-flow management measures in some circumstances.
+
+**Self-insurance.** The most durable response was the accumulation of foreign-exchange reserves by emerging economies, especially in Asia. Korea's total reserves, about 20 billion dollars at the end of 1997 (of which much less was usable), exceeded 260 billion by 2007. Many emerging economies also moved to floating exchange rates and inflation targeting, developed local-currency bond markets and reduced short-term foreign-currency debt. These changes explain why most emerging economies weathered the 2008 crisis much better than the crises of the 1990s, and also contributed to the global saving glut that Session 9 discusses.
+
+## 8. Summary
+
+First-generation models explain crises as the inevitable collapse of pegs inconsistent with fiscal and monetary policy, with attacks timed by arbitrage. Second-generation models explain self-fulfilling attacks on pegs whose defence is costly, as in the ERM in 1992. Third-generation models locate the vulnerability in currency and maturity mismatches on private balance sheets, which turned the Asian crisis into a twin crisis. The Asian crisis combined fundamental weaknesses that varied across countries, a very large credit boom in Thailand and Malaysia, leverage in Korea, weak banks in Indonesia, with a creditor run that turned illiquidity into insolvency. Russia's default and the LTCM rescue showed that leverage and liquidity spirals could affect advanced markets. The policy legacy is floating exchange rates, inflation targeting and large reserve holdings in emerging economies.
+
+## Exercises
+
+:::{exercise} Comparative statics of the attack time
+:label: ex-7-1
+Using `models.flood_garber`, show how the attack time $T$ depends on the rate of domestic credit growth $\mu$ and on the interest semi-elasticity of money demand $\alpha$. Why does a higher $\alpha$ bring the attack forward?
+:::
+
+:::{solution} ex-7-1
+:class: dropdown
+```python
+for mu in [1, 2, 4]:
+    for alpha in [0, 10, 20]:
+        print(mu, alpha, models.flood_garber(50, mu, alpha, 2, 100)["T"])
+```
+$T = R_0/\mu - \alpha/\beta$. Faster credit growth exhausts reserves sooner. A higher $\alpha$ means that money demand falls more when depreciation begins, so the shadow rate lies further above the money supply path, and the attack occurs earlier and involves a larger discrete loss of reserves, $\alpha\mu/\beta$.
+:::
+
+:::{exercise} Credit gaps and the 1997 crisis
+:label: ex-7-2
+Download the BIS credit-to-GDP gap for all available emerging economies (try at least Thailand, Malaysia, Korea, Indonesia, the Philippines, Hong Kong, Singapore, Mexico, Brazil and Chile). For the fourth quarter of 1996, plot the gap against an indicator of whether the country had a systemic banking crisis starting in 1997-1998 according to Laeven and Valencia. How many crises would a 10-point threshold have predicted, and how many false alarms would it have given?
+:::
+
+:::{solution} ex-7-2
+:class: dropdown
+```python
+codes = {"TH": "Thailand", "MY": "Malaysia", "KR": "Korea", "ID": "Indonesia", "PH": "Philippines",
+         "HK": "Hong Kong", "SG": "Singapore", "MX": "Mexico", "BR": "Brazil", "CL": "Chile"}
+g = {}
+for c in codes:
+    try:
+        g[codes[c]] = data.bis("WS_CREDIT_GAP", f"Q.{c}.P.A.C").get(pd.Timestamp("1996-12-31"))
+    except Exception:
+        pass
+lv = data.laeven_valencia()
+crisis = set(lv[lv.start.isin([1997, 1998])].country)
+out = pd.DataFrame({"gap_1996q4": pd.Series(g)}).assign(crisis=lambda d: d.index.isin(crisis))
+out.sort_values("gap_1996q4", ascending=False)
+```
+Some codes may be missing from the BIS series; the exercise is to report what the available data show. Typically the threshold flags Thailand and Malaysia correctly, misses Korea and Indonesia, and flags at least one economy without a systemic crisis (Hong Kong had a large gap but no LV crisis).
+:::
+
+:::{exercise} Contagion or interdependence?
+:label: ex-7-3
+Using the daily returns of the Fama-French U.S. market factor and of the Japanese yen against the dollar (FRED `DEXJPUS`), compute the correlation between the two in a tranquil window (January 1997 to June 1997) and in the crisis window (October 1997 to December 1998). Apply the Forbes-Rigobon adjustment using the ratio of the variances of U.S. returns in the two windows. Discuss what the adjustment assumes.
+:::
+
+:::{solution} ex-7-3
+:class: dropdown
+```python
+mkt = data.french_factors_daily()["Mkt-RF"]
+jpy = np.log(data.fred("DEXJPUS")["DEXJPUS"]).diff() * 100
+d = pd.concat([mkt, jpy], axis=1, join="inner").dropna()
+t, c = d.loc["1997-01":"1997-06"], d.loc["1997-10":"1998-12"]
+delta = c.iloc[:, 0].var() / t.iloc[:, 0].var() - 1
+rho_c = c.corr().iloc[0, 1]
+print(t.corr().iloc[0, 1], rho_c, rho_c / np.sqrt(1 + delta * (1 - rho_c ** 2)))
+```
+The adjustment assumes that the source of the shock is known (here the U.S. market), that there are no common shocks omitted from the analysis and that the crisis did not change the direction of causality.
+:::

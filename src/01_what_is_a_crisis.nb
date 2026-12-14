@@ -1,0 +1,305 @@
+#%% md
+# Session 1. What is a financial crisis, and how do we count them?
+
+Financial crises are rare in any one country and frequent in the world as a whole. A banker can work for thirty years without seeing a systemic banking crisis at home, while somewhere in the world a banking system fails almost every year. This tension between individual and collective experience is one reason why crises keep surprising those who live through them. It is also why the empirical study of crises relies on cross-country chronologies: no single history is long enough to show the pattern.
+
+This session defines the main types of crisis, explains how the three chronologies used throughout the course identify them, measures how often crises occur and how much they cost, and shows that the chronologies disagree on a sizeable share of episodes. The disagreement is not a nuisance to be hidden: a result that holds under one dating of crises and fails under another is not yet a result.
+
+**Learning objectives.** After this session you should be able to:
+
+1. distinguish a recession from a financial crisis, and banking, currency, sovereign debt, inflation and sudden-stop crises from one another;
+2. state the operational criteria of the Laeven and Valencia, Reinhart and Rogoff and Jordà, Schularick and Taylor chronologies, and explain why their dates differ;
+3. compute the frequency of crises over time and the distribution of their output and fiscal costs from the published data;
+4. evaluate how sensitive an empirical statement about crises is to the chronology used.
+
+**Key readings.** {cite:t}`ReinhartRogoff2009`, chapters 1 and 16; {cite:t}`LaevenValencia2020`; {cite:t}`LaevenValencia2026`; {cite:t}`JordaSchularickTaylor2017`, section 2; {cite:t}`BaronVernerXiong2021`.
+
+#%% code
+# Setup: locate the repository so that the course toolkit can be imported
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore", category=FutureWarning)
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, ews, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.1f}".format
+
+#%% md
+## 1. Recessions and financial crises
+
+A **recession** is a broad decline in economic activity. In annual cross-country data it is usually identified as a fall in real GDP per capita, and in the United States it is dated by the NBER Business Cycle Dating Committee from a range of monthly indicators. A **financial crisis** is a disruption of the financial system severe enough to impair its core functions: channelling savings to borrowers, providing liquidity, transferring risk and executing payments. The two often coincide, but neither implies the other. The 2001 recession in the United States was not accompanied by a banking crisis, and the U.S. savings and loan crisis of the late 1980s did not by itself cause a recession.
+
+The distinction matters because the two kinds of downturn behave differently. Recessions that coincide with a systemic banking crisis are deeper and are followed by slower recoveries than other recessions, a regularity documented with long-run data by {cite:t}`ReinhartRogoff2009` and {cite:t}`JordaSchularickTaylor2013`, and studied in detail in Session 3. Part of the difference comes from the crisis itself (impaired banks cut lending, households and firms repair balance sheets) and part from what preceded it: crises tend to follow credit booms, and the debt accumulated in the boom weighs on the recovery.
+
+A financial crisis is therefore defined by what happens in the financial system, not by what happens to output. This choice has a cost: the definition requires judgement about what counts as a "disruption", and different judgements produce different chronologies. Section 3 shows how much this matters.
+
+#%% md
+## 2. A taxonomy of crises
+
+The literature distinguishes crises by the market or balance sheet in which the disruption occurs. The categories overlap and often follow one another; {cite:t}`ReinhartRogoff2009` emphasise that a single episode frequently passes through several of them.
+
+**Banking crises.** A banking crisis occurs when a large part of the banking system becomes insolvent or illiquid, typically revealed by bank runs, failures, forced mergers or large-scale public intervention. A crisis is *systemic* when the problems affect the system as a whole rather than isolated institutions. The modern economics of banking crises starts from the observation that banks finance illiquid loans with short-term, demandable liabilities, which makes them vulnerable to runs even when they are solvent {cite:p}`DiamondDybvig1983`. Session 2 develops this argument.
+
+**Currency crises.** A currency crisis is a large, abrupt depreciation of the exchange rate, often the collapse of a fixed or managed peg. {cite:t}`FrankelRose1996` define a "currency crash" as a nominal depreciation of at least 25 percent in a year that also exceeds the previous year's depreciation by at least 10 percentage points; {cite:t}`ReinhartRogoff2009` use an annual depreciation against the dollar (or the relevant anchor currency) of at least 15 percent. Some definitions add reserve losses and interest-rate increases to capture attacks that a central bank repelled at high cost {cite:p}`EichengreenRoseWyplosz1995`. Session 7 covers the models.
+
+**Sovereign debt crises.** A sovereign debt crisis is a default on, or a restructuring of, government debt on terms less favourable than the original contract. External default concerns debt held by foreigners or issued under foreign law; domestic default concerns debt issued under domestic law, and can take the form of a forced conversion, a suspension of payments or, indirectly, inflation. Sovereigns cannot be taken to a bankruptcy court, which is why the mechanics of default and restructuring differ from those of corporate insolvency (Sessions 6, 12 and 15).
+
+**Inflation crises.** {cite:t}`ReinhartRogoff2009` classify years with annual inflation above 20 percent as inflation crises. High inflation is a form of default on nominal claims, and has historically been a frequent way of reducing the real value of public debt.
+
+**Sudden stops.** A sudden stop is an abrupt fall in net capital inflows, which forces a rapid reduction in the current account deficit {cite:p}`Calvo1998`. Because imports must fall to the level that can be financed, sudden stops are usually associated with sharp falls in output, and with banking and currency crises when domestic balance sheets carry foreign-currency debt (Session 3).
+
+**Twin and triple crises.** {cite:t}`KaminskyReinhart1999` found that banking and currency crises often occur together in emerging economies, with banking problems typically preceding the currency collapse, which then deepens the banking crisis. They called the combination a *twin crisis*. A crisis that also involves a sovereign default is sometimes called a *triple crisis*; Argentina in 2001 is the standard example.
+
+**Stock market crashes.** Large falls in equity prices are not financial crises in the sense above unless they disrupt intermediation. The crash of October 1987 is the counterexample usually cited: the Dow Jones Industrial Average fell by 22.6 percent on 19 October, the largest one-day fall on record, yet no banking crisis and no recession followed. The difference with 1929 or 2008 lies in leverage and in who bears the losses, a theme of Sessions 5, 8 and 9.
+
+An alternative to these narrative categories measures distress directly in market prices. {cite:t}`BaronVernerXiong2021` define bank equity crashes as cumulative falls of more than 30 percent in an index of bank stock prices, and show that such crashes predict credit contractions and output declines even when no panic (no run on bank liabilities) is recorded. Their approach has the advantage of objectivity and the drawback that it requires traded bank shares, which limits it to economies with developed stock markets.
+
+#%% md
+## 3. Three chronologies
+
+The course uses three cross-country chronologies. They differ in coverage, in what they record and in how they decide that an episode is a crisis.
+
+**Laeven and Valencia (LV).** The IMF chronology of {cite:t}`LaevenValencia2013`, updated by {cite:t}`LaevenValencia2020` and most recently by {cite:t}`LaevenValencia2026`, covers systemic banking crises in all countries from 1970 to 2025. A banking crisis is dated to the first year in which two conditions hold: (i) significant signs of distress in the banking system, such as runs, losses or liquidations; and (ii) significant policy intervention in response to losses. Intervention is significant when at least three of six measures are used: deposit freezes or bank holidays, significant nationalisations, bank restructuring costs of at least 3 percent of GDP, extensive liquidity support (at least 5 percent of deposits and liabilities to non-residents, and more than double its pre-crisis level), significant guarantees on bank liabilities, and asset purchases of at least 5 percent of GDP. The first condition alone is sufficient when losses are severe: non-performing loans above 20 percent of total loans, bank closures of at least 20 percent of banking assets, or fiscal restructuring costs above 5 percent of GDP {cite:p}`LaevenValencia2026`. The database also records the costs of each crisis and the policies used to resolve it, which makes it the standard source for the cross-country analysis of crisis management.
+
+Defining crises by the policy response has a well-known implication: a crisis that is prevented by early intervention may still be recorded (the intervention is the evidence), while a crisis that the authorities ignore may be missed. The 2026 update combines this definition with a text analysis of IMF country reports to find candidate episodes, and labels as *borderline* the cases in which stress was significant but the full definition is not met.
+
+**Reinhart and Rogoff (RR).** The chronology assembled for {cite:t}`ReinhartRogoff2009` covers 70 countries from 1800 (or independence) to 2016 in the version distributed by the Harvard Business School Behavioral Finance and Financial Stability project. It records several types of crisis in each country and year: banking crises, currency crises, inflation crises, and external and domestic sovereign default. Banking crises are identified from events: bank runs leading to the closure, merger or public takeover of one or more institutions, or, in the absence of runs, the closure, merger, takeover or large-scale assistance of an important institution that marks the start of similar outcomes for others. The criteria are qualitative and rely on a wide range of historical sources; their strength is the very long coverage.
+
+**Jordà, Schularick and Taylor (JST).** The Macrohistory Database {cite:p}`JordaSchularickTaylor2017` covers 18 advanced economies annually from 1870 to 2020, with a systemic financial crisis indicator and a large set of macroeconomic and financial variables (credit, house prices, asset returns, interest rates, public debt). Its crisis dates build on {cite:t}`SchularickTaylor2012` and on cross-checks with other chronologies. Because it combines crisis dates with consistent long-run credit data, it is the standard dataset for the study of credit booms and their aftermath (Sessions 3 and 16).
+
+The next cell loads the three datasets. The Laeven and Valencia table is parsed from the appendix of the 2026 working paper by `scripts/build_data.py`; the other two are downloaded from their publishers at first use.
+
+#%% code
+lv = data.laeven_valencia()          # one row per episode
+rr = data.reinhart_rogoff()          # country-year panel, 1800-2016
+jst = data.jst()                     # country-year panel, 1870-2020
+
+print(f"Laeven-Valencia: {len(lv)} episodes in {lv.country.nunique()} countries, "
+      f"{lv.start.min()}-{int(lv.end.max())}; borderline: {int(lv.borderline.sum())}")
+print(f"Reinhart-Rogoff: {rr.country.nunique()} countries, {rr.year.min()}-{rr.year.max()}")
+print(f"Jorda-Schularick-Taylor: {jst.country.nunique()} countries, {jst.year.min()}-{jst.year.max()}, "
+      f"{int(jst.crisisJST.sum())} crisis years")
+lv.head()
+
+#%% md
+## 4. How often do crises occur?
+
+Counting crises requires two choices: what to count (crisis *starts* or crisis *years*), and over which set of countries. A crisis start is the first year of an episode; a crisis year is any year in which an episode is under way. Shares of countries in crisis mix frequency with duration, counts of starts do not. In the Reinhart and Rogoff panel we restrict attention to country-years after independence, so that colonies are not counted as sovereigns, and convert runs of consecutive crisis years into episodes with `ews.crisis_starts`.
+
+#%% code
+rr = rr.sort_values(["country", "year"]).reset_index(drop=True)
+rr_ind = rr[rr["independence"].fillna(1) == 1].copy()
+for col in ["banking", "currency", "external_default", "inflation_crisis"]:
+    rr_ind[col + "_start"] = rr_ind.groupby("country")[col].transform(ews.crisis_starts)
+
+share = (rr_ind.groupby("year")[["banking", "external_default"]].mean() * 100).rolling(5, center=True).mean()
+
+fig, ax = plt.subplots()
+ax.plot(share.index, share["banking"], label="Banking crisis")
+ax.plot(share.index, share["external_default"], label="External default")
+ax.set_ylabel("Percent of independent countries")
+ax.set_title("Share of countries in a banking crisis or in external default, 1800-2016")
+plotting.shade(ax, [(1914, 1918), (1939, 1945)], label="World wars")
+ax.legend(loc="upper left")
+plotting.source_note(fig, "Five-year centred moving average. Source: Reinhart and Rogoff global crises data (70 countries).")
+plt.show()
+
+#%% md
+The figure shows three regularities that {cite:t}`ReinhartRogoff2009` emphasise. First, banking crises and sovereign defaults come in waves: the 1820s and 1870s, the 1930s, the 1980s and 1990s, and the global financial crisis. Second, the period from the end of the Second World War to the early 1970s was unusually calm for banks, which Reinhart and Rogoff and many others attribute to the combination of tight domestic financial regulation, capital controls and the Bretton Woods system of fixed exchange rates (Session 6). Banking crises returned with financial liberalisation and the growth of cross-border capital flows from the late 1970s. Third, defaults on external debt were most widespread in the 1830s-1840s, the 1930s-1940s and the 1980s, three periods that followed lending booms to the periphery.
+
+The Laeven and Valencia data give a sharper view of the modern period. The next cell counts crisis starts per year and separates borderline cases.
+
+#%% code
+counts = (lv.assign(kind=np.where(lv.borderline, "Borderline", "Systemic"))
+            .pivot_table(index="start", columns="kind", values="country", aggfunc="count")
+            .reindex(range(1970, 2026)).fillna(0))
+
+fig, ax = plt.subplots()
+ax.bar(counts.index, counts["Systemic"], color=plotting.PALETTE[0], width=0.8, label="Systemic")
+ax.bar(counts.index, counts["Borderline"], bottom=counts["Systemic"], color="#9e9e9e", width=0.8,
+       label="Borderline")
+ax.set_ylabel("Number of crises starting")
+ax.set_title("Systemic banking crises by year of onset, 1970-2025")
+ax.legend(loc="upper left")
+plotting.source_note(fig, "Source: Laeven and Valencia (2026), Table A1.")
+plt.show()
+
+by_decade = lv[~lv.borderline].groupby(lv.start // 10 * 10).size()
+print("Systemic crises (excluding borderline) by decade of onset:", by_decade.to_dict())
+
+#%% md
+The modern record has two peaks. The first, from the early 1980s to the late 1990s, comprises the Latin American debt crisis, the transition crises of the former socialist economies, the Nordic and Japanese banking crises and the Asian crisis. The second is the cluster of 2007 and 2008, when crises started in about two dozen countries in two years, almost all of them high-income economies. Since 2010 the number of new systemic crises has been small. {cite:t}`LaevenValencia2026` note that the pandemic, the supply shocks and the inflation of the early 2020s did not produce widespread systemic banking crises, and attribute this mainly to better capitalised banking systems and to large policy support; the bank failures of 2023 in the United States and the takeover of Credit Suisse did not meet their definition of a systemic crisis (Session 13).
+
+## 5. How much do crises cost?
+
+Laeven and Valencia report two cost measures for each episode. The **output loss** is the cumulative difference between actual real GDP and its pre-crisis trend over the crisis year and the three following years, expressed as a percentage of trend GDP; the trend is an HP filter fitted to the twenty years before the crisis. The **fiscal cost** is the gross outlay of the public sector on the restructuring of the financial sector, mainly bank recapitalisations, as a percentage of GDP; it excludes liquidity support and the broader fiscal consequences of the recession.
+
+#%% code
+fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.6), sharey=False)
+for ax, col, lab in zip(axes, ["output_loss", "fiscal_cost"],
+                        ["Output loss (% of trend GDP)", "Fiscal cost (% of GDP)"]):
+    x = lv[col].dropna()
+    ax.hist(x, bins=20, color=plotting.PALETTE[0], edgecolor="white", linewidth=1.5)
+    ax.axvline(x.median(), color=plotting.TEXT, lw=1, ls="--")
+    ax.text(x.median(), ax.get_ylim()[1] * 0.95, f"  median {x.median():.1f}", va="top", fontsize=9)
+    ax.set_xlabel(lab)
+    ax.set_title(f"{lab.split(' (')[0]} (n = {len(x)})")
+axes[0].set_ylabel("Number of crises")
+plotting.source_note(fig, "Source: Laeven and Valencia (2026), Table A1; all episodes with data, borderline included.")
+plt.show()
+
+lv[["output_loss", "fiscal_cost", "peak_npl"]].describe(percentiles=[0.25, 0.5, 0.75, 0.9]).T
+
+#%% md
+The distributions are very skewed. The median crisis costs about a quarter of one year's trend output over four years, but a quarter of the episodes record no measurable loss and the worst exceed one year of output. The zeros are informative: the trend-based measure records no loss when growth stays at or above its pre-crisis trend, which happens after some crises in fast-growing economies, and also when the pre-crisis trend was itself inflated by the boom, which makes the counterfactual too high and the loss too large in other cases. Output-loss estimates are therefore sensitive to the counterfactual, and Session 3 compares several approaches.
+
+The largest fiscal costs in the table are in the 40 to 57 percent of GDP range, recorded for episodes such as Indonesia in 1997 and Argentina in 1980. The episodes with the highest costs share three features that recur throughout the course: a large banking system relative to the economy, extensive public guarantees of bank liabilities, and a currency crisis that raised the domestic value of foreign-currency debt.
+
+#%% code
+cols = ["country", "start", "end", "output_loss", "fiscal_cost", "peak_npl"]
+print("Highest fiscal costs:")
+print(lv.nlargest(8, "fiscal_cost")[cols].to_string(index=False))
+print("\nSelected advanced-economy crises:")
+sel = lv[lv.country.isin(["United States", "United Kingdom", "Ireland", "Iceland", "Spain", "Japan",
+                          "Sweden", "Finland", "Norway"])].sort_values("start")
+print(sel[cols + ["borderline"]].to_string(index=False))
+
+#%% md
+These numbers measure only part of the cost. Public debt typically rises by much more than the direct fiscal outlay, because tax revenues fall and automatic stabilisers and discretionary stimulus raise spending; {cite:t}`ReinhartRogoff2009` report that real central government debt rose on average by about 86 percent in the three years after the major postwar banking crises in their sample. Crises also have long-lasting political consequences. Using elections in 20 advanced economies since 1870, {cite:t}`FunkeSchularickTrebesch2016` find that the vote share of far-right parties rises on average by about 30 percent in the five years after a financial crisis, and that parliaments become more fragmented, which makes the policy response harder. Session 18 returns to these consequences.
+
+## 6. Do the chronologies agree?
+
+A crisis chronology is a measurement, and measurements disagree. We compare the Laeven and Valencia and Reinhart and Rogoff banking-crisis starts for the 70 countries and years they share (1970-2016). An LV crisis is "confirmed" by RR if RR records a banking crisis start within one year of the LV start date, and vice versa.
+
+#%% code
+name_map = {"CoteD'Ivoire": "Cote d'Ivoire", "Turkey": "Türkiye"}
+rr_ind["country_lv"] = rr_ind["country"].replace(name_map)
+common = sorted(set(rr_ind.country_lv))
+
+def matched(starts_a, starts_b, tol=1):
+    """Share of episodes in a that have an episode in b, in the same country, within +/- tol years."""
+    hits = [any((starts_b.get(c, np.array([])) - y).__abs__() <= tol) for c, y in starts_a]
+    return np.mean(hits), len(hits)
+
+lv_s = lv[(lv.start <= 2016) & lv.country.isin(common)]
+lv_pairs = list(zip(lv_s.country, lv_s.start))
+lv_dict = {c: g.start.to_numpy() for c, g in lv_s.groupby("country")}
+rr_s = rr_ind[(rr_ind.year >= 1970) & (rr_ind.banking_start == 1)]
+rr_pairs = list(zip(rr_s.country_lv, rr_s.year))
+rr_dict = {c: g.year.to_numpy() for c, g in rr_s.groupby("country_lv")}
+
+a, na = matched(lv_pairs, rr_dict)
+b, nb = matched(rr_pairs, lv_dict)
+print(f"LV crises (1970-2016, RR countries): {na}; share also in RR within one year: {a:.0%}")
+print(f"RR crises (1970-2016): {nb}; share also in LV within one year: {b:.0%}")
+
+#%% md
+The two chronologies agree on most large episodes, but each records many crises that the other does not. Reinhart and Rogoff count more episodes, because their event-based criterion also captures the failure of a few important institutions without system-wide intervention; Laeven and Valencia require a systemic policy response. The disagreement is not concentrated in obscure cases. The next cell lists the advanced-economy episodes from the Jordà-Schularick-Taylor chronology since 1970 next to the Laeven and Valencia dates.
+
+#%% code
+jst_map = {"USA": "United States", "UK": "United Kingdom"}
+j = jst.assign(country_lv=jst.country.replace(jst_map)).sort_values(["country", "year"])
+j["start"] = j.groupby("country")["crisisJST"].transform(ews.crisis_starts)
+j_s = j[(j.year >= 1970) & (j.start == 1)][["country_lv", "year"]]
+
+rows = []
+for c in sorted(set(j.country_lv)):
+    rows.append(dict(country=c,
+                     JST=", ".join(map(str, j_s[j_s.country_lv == c].year)),
+                     LV=", ".join(f"{s}{'*' if b else ''}" for s, b in
+                                  lv[(lv.country == c) & (lv.start <= 2020)][["start", "borderline"]].to_numpy()),
+                     RR=", ".join(map(str, rr_s[(rr_s.country_lv == c)].year))))
+pd.DataFrame(rows).set_index("country")
+
+#%% md
+The table (an asterisk marks LV borderline cases) shows the kinds of disagreement that matter in practice. JST and RR record crises in the United Kingdom in 1974 (the secondary banking crisis) and 1991 (the small-banks crisis around the failure of BCCI), and RR adds 1984 (the rescue of Johnson Matthey Bankers) and 1995 (the collapse of Barings); both record the United States in 1984 (Continental Illinois and the savings and loan crisis), which LV records only as a borderline case in 1988. JST dates the Japanese crisis to 1997, when large institutions failed, while RR dates it to 1992, when losses started to be recognised. Most European economies appear in all three chronologies in 2008 (the Swiss episode is a borderline case for LV and absent from the RR file), while Canada and Australia, whose banks came through 2008 without systemic distress, appear in none.
+
+Two lessons follow. First, a statement such as "credit growth predicts crises" should be checked against more than one chronology, and this course does so in Session 16. Second, the *date* of a crisis matters as much as its occurrence: an early-warning indicator evaluated against a crisis dated too late will appear to have given an early warning that was in fact a contemporaneous symptom. {cite:t}`RomerRomer2017` construct a semiannual measure of financial distress from OECD Economic Outlook narratives for 24 advanced economies and show that distress is a continuous variable, with a wide range of severities between "no crisis" and "systemic crisis"; their measure gives smaller average output losses than binary chronologies, because many recorded crises are mild.
+
+## 7. "This time is different"
+
+{cite:t}`ReinhartRogoff2009` take the title of their book from the belief, recurrent before crises, that the old rules of valuation no longer apply because the economy, its institutions or its policymakers have changed. The belief is not irrational in each instance: some booms are justified by real improvements in productivity, and some financial innovations do lower risk. The difficulty is that the same arguments are made in the booms that end in crisis. {cite:t}`Kindleberger1978`, building on {cite:t}`Minsky1986`, describes a recurrent sequence: a *displacement* (a new technology, a financial innovation, a change in policy) raises expected profits in some sector; credit expands to finance investment and speculation in that sector; rising prices attract new investors and validate the optimism of earlier ones (*euphoria*); insiders begin to sell, the expansion of credit slows, and a trigger, often small, starts a reversal (*distress*); forced sales and the withdrawal of credit then turn the reversal into a *panic*, unless a lender of last resort intervenes.
+
+The sequence is a narrative, not a theory with testable restrictions, and Session 2 discusses the models that formalise parts of it. Its value lies in directing attention to the variables that the empirical literature has since found to matter: credit growth, asset prices, leverage and the maturity and currency structure of liabilities. Session 16 tests how much of a crisis can be predicted from these variables in real time.
+
+## 8. Summary
+
+A financial crisis is a disruption of the financial system's core functions, and the main types (banking, currency, sovereign debt, inflation and sudden stops) frequently occur together. Crises cluster in time and are much more frequent since financial liberalisation than in the decades after the Second World War. They are costly: the median systemic banking crisis since 1970 is associated with an output loss of roughly a quarter of a year's trend output and a direct fiscal cost of about 7 percent of GDP, with very large dispersion. The three chronologies used in this course agree on the major episodes and disagree on many others, so empirical findings should be checked across chronologies and dates.
+
+## Exercises
+
+:::{exercise} Twin crises
+:label: ex-1-1
+Using the Reinhart-Rogoff panel restricted to independent countries and the years 1970-2016, compute the share of banking crisis starts that are accompanied by a currency crisis start in the same country within one year before or after. Compare it with the same share for 1870-1939. What does the comparison suggest about the role of exchange-rate regimes?
+:::
+
+:::{solution} ex-1-1
+:class: dropdown
+```python
+def twin_share(df, y0, y1, tol=1):
+    d = df[(df.year >= y0) & (df.year <= y1)]
+    cur = {c: g.loc[g.currency_start == 1, "year"].to_numpy() for c, g in d.groupby("country")}
+    b = d[d.banking_start == 1]
+    hits = [np.any(np.abs(cur.get(c, np.array([])) - y) <= tol) for c, y in zip(b.country, b.year)]
+    return np.mean(hits), len(hits)
+
+print(twin_share(rr_ind, 1970, 2016), twin_share(rr_ind, 1870, 1939))
+```
+The share is higher after 1970, when many emerging economies combined pegged exchange rates, open capital accounts and foreign-currency borrowing, the configuration analysed by {cite:t}`KaminskyReinhart1999`. Under the classical gold standard, convertibility was often suspended during crises, but the parity was usually restored afterwards; Reinhart and Rogoff's 15 percent threshold then records fewer currency crises.
+:::
+
+:::{exercise} Costs by income level
+:label: ex-1-2
+{cite:t}`LaevenValencia2026` report that crises in high-income countries last longer and have larger output losses but lower fiscal costs. Classify the countries in the LV table as high-income or not (a list of the 2008 crisis countries is a reasonable start; the World Bank classification is the standard source) and compare the medians of `output_loss`, `fiscal_cost` and crisis duration. Why might the trend-based output loss be biased upwards for high-income countries in 2008?
+:::
+
+:::{solution} ex-1-2
+:class: dropdown
+A simple proxy is the set of OECD members before 1995 plus the euro-area members:
+```python
+high = {"United States", "United Kingdom", "Ireland", "Iceland", "Spain", "Japan", "Sweden", "Finland",
+        "Norway", "Denmark", "Austria", "Belgium", "France", "Germany", "Greece", "Italy", "Luxembourg",
+        "Netherlands", "Portugal", "Switzerland", "Cyprus", "Slovenia", "Latvia", "Korea"}
+d = lv.assign(high=lv.country.isin(high), duration=lv.end - lv.start + 1)
+d.groupby("high")[["output_loss", "fiscal_cost", "duration"]].median()
+```
+The 2008 output losses are measured against trends fitted to the twenty years before 2008, a period that includes the credit boom. If part of pre-crisis output growth was itself driven by unsustainable credit, the trend overstates potential output and the loss is overstated.
+:::
+
+:::{exercise} Sensitivity of a stylised fact
+:label: ex-1-3
+Using the JST panel, compute the number of crisis starts per decade for the 18 economies from 1870 to 2020. Then repeat the count with the RR chronology for the same countries. Do both chronologies support the statement that "the postwar decades were free of banking crises in advanced economies"?
+:::
+
+:::{solution} ex-1-3
+:class: dropdown
+```python
+jc = j[j.start == 1].groupby(j.year // 10 * 10).size()
+adv = set(j.country_lv)
+rc = rr_ind[rr_ind.country_lv.isin(adv) & (rr_ind.banking_start == 1) & (rr_ind.year >= 1870)]
+pd.DataFrame({"JST": jc, "RR": rc.groupby(rc.year // 10 * 10).size()}).fillna(0)
+```
+Both chronologies record almost no crises between 1945 and the early 1970s; they differ on the 1970s and 1980s.
+:::
+
+:::{exercise} A crisis definition from market data
+:label: ex-1-4
+Following {cite:t}`BaronVernerXiong2021`, a bank equity crash is a cumulative fall of more than 30 percent in a bank stock index. Using the daily value-weighted return of the "Banks" industry portfolio from the Kenneth French data library (`data.french()["Banks"]`, in percent), construct a monthly price index, compute its decline from the previous 12-month maximum, and list the months in which the decline first exceeds 30 percent. Which of these episodes are U.S. banking crises in the JST or LV chronologies?
+:::
+
+:::{solution} ex-1-4
+:class: dropdown
+```python
+banks = data.french()["Banks"] / 100
+idx = (1 + banks).cumprod().resample("ME").last()
+dd = idx / idx.rolling(12, min_periods=1).max() - 1
+crash = (dd < -0.30) & (dd.shift(1) >= -0.30)
+print(idx.index[crash].strftime("%Y-%m").tolist())
+```
+The list includes the early 1930s, 1974, 1990, 2008 and 2020 among others. The 2020 episode is a crash without a banking crisis in any chronology, which illustrates the trade-off: market-based dating is objective and timely but also records episodes of distress that were stopped by policy or never affected intermediation.
+:::

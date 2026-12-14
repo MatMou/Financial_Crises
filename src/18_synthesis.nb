@@ -1,0 +1,145 @@
+#%% md
+# Session 18. Synthesis: what we know, what we debate
+
+The course has followed financial crises from the speculative episodes of the seventeenth century to the bank runs of 2023, with the theory needed to interpret them and the data needed to test the interpretations. This final session does three things. It summarises the course's empirical findings in one place, with the evidence behind each. It sets out five open debates in a format suitable for the structured class debates of the assessment, with the strongest arguments and the key readings on each side. And it closes with the questions that remain unanswered.
+
+**Learning objectives.** After this session you should be able to:
+
+1. state the main empirical regularities about financial crises and the evidence that supports them;
+2. construct and evaluate arguments on both sides of the main policy debates;
+3. identify the limits of current knowledge and the questions that future research and future crises will test.
+
+**Key readings.** {cite:t}`ReinhartRogoff2009`, chapter 17; {cite:t}`GennaioliShleifer2018`; {cite:t}`Bernanke2022`; {cite:t}`Kindleberger1978`, chapter 13.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, ews, lp, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.2f}".format
+
+#%% md
+## 1. One hundred and fifty years in one figure
+
+The next figure shows, for the 18 economies of the JST database, the number of countries in which a systemic financial crisis started in each year, together with the average ratio of bank credit to GDP. It summarises two of the course's main findings: crises come in waves, and the post-war expansion of credit relative to output, which accelerated after the 1970s, coincided with the return of crises after the calm of Bretton Woods.
+
+#%% code
+j = data.jst().sort_values(["country", "year"]).reset_index(drop=True)
+j["start"] = j.groupby("country")["crisisJST"].transform(ews.crisis_starts)
+j["credit_gdp"] = j.tloans / j.gdp * 100
+starts = j.groupby("year")["start"].sum()
+credit = j.groupby("year")["credit_gdp"].median()
+
+fig, axes = plt.subplots(2, 1, figsize=(9.5, 5.6), sharex=True, height_ratios=[1, 1])
+axes[0].bar(starts.index, starts, color=plotting.PALETTE[1], width=0.8)
+axes[0].set_title("Number of countries starting a systemic financial crisis (18 advanced economies)")
+for y, lab in [(1890, "1890"), (1907, "1907"), (1931, "1931"), (1991, "Nordic, 1991"), (2008, "2007-08")]:
+    axes[0].annotate(lab, (y, starts.get(y, 0)), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=8)
+axes[1].plot(credit.index, credit, color=plotting.PALETTE[0])
+axes[1].set_title("Median ratio of bank loans to GDP (%)")
+for ax in axes:
+    plotting.shade(ax, [(1914, 1918), (1939, 1945)])
+plotting.source_note(fig, "Shaded: world wars. Source: JST Macrohistory Database, R6.")
+plt.show()
+
+#%% md
+## 2. What we know: ten propositions
+
+The following propositions summarise the evidence of the course. Each is stated with the sessions and the main sources that support it, and with the main qualification.
+
+1. **Crises are recurrent and costly.** Systemic banking crises have occurred in every century and on every continent; the median modern crisis is associated with an output loss of about a quarter of a year's GDP and a direct fiscal cost of about 7 percent of GDP, and public debt rises by more than 20 percentage points within five years (Sessions 1 and 3; {cite:t}`LaevenValencia2026`, {cite:t}`ReinhartRogoff2009`). *Qualification*: costs are very dispersed and their measurement depends on the counterfactual.
+2. **Crises come in waves.** Crises cluster in time across countries, because of common shocks (global interest rates, commodity prices), capital flows and contagion (Sessions 1, 4, 7 and 10). *Qualification*: within waves, domestic vulnerabilities determine which countries are hit.
+3. **Credit booms are the best single predictor.** Rapid growth of credit relative to GDP, especially credit to households for housing, raises the probability of a crisis in the following years; AUROCs of 0.7 to 0.75 are typical for advanced economies after 1950 (Sessions 3 and 16; {cite:t}`SchularickTaylor2012`). *Qualification*: most credit booms do not end in crises, and bank-credit measures miss credit intermediated outside banks.
+4. **Leveraged bubbles are more dangerous than unleveraged ones.** Asset-price collapses cause financial crises when the assets are financed with debt held by leveraged intermediaries; the dot-com crash destroyed wealth without a banking crisis, the housing crash did both (Sessions 8 and 9; {cite:t}`JordaSchularickTaylor2015`).
+5. **Runs are the proximate cause of most crises.** Financial crises usually involve a run by holders of short-term claims, on banks, shadow banks, money-market funds or sovereigns, when the value of the assets backing those claims becomes uncertain (Sessions 2, 4, 10, 12, 13 and 14; {cite:t}`DiamondDybvig1983`, {cite:t}`Gorton2010`). *Qualification*: whether runs are self-fulfilling or driven by fundamentals varies across episodes; global games suggest both matter.
+6. **Financial recessions are deeper and longer.** Recessions associated with financial crises are deeper and followed by slower recoveries, and the credit accumulated in the preceding boom predicts the severity of the downturn (Session 3; {cite:t}`JordaSchularickTaylor2013`, {cite:t}`MianSufiVerner2017`).
+7. **Fixed exchange rates and foreign-currency debt magnify crises.** The gold standard transmitted the Great Depression, pegs combined with dollar debt turned the crises of the 1990s into twin crises, and the euro area's sovereigns faced the constraints of borrowers in a currency they could not issue (Sessions 4, 5, 7 and 12).
+8. **A lender of last resort can stop panics.** Where a central bank lent freely in a panic, panics were shorter and less damaging; where it did not, as in the United States before 1914 and in 1930-1933, they recurred (Sessions 4, 5, 11 and 17; {cite:t}`RichardsonTroost2009`). *Qualification*: lending of last resort cannot solve insolvency and creates moral hazard.
+9. **Early and decisive recapitalisation shortens crises.** Forbearance and delay (Japan in the 1990s, U.S. thrifts in the 1980s) raised the eventual cost; early recapitalisation with credible asset assessment (Sweden in 1992, the United States in 2009) was followed by faster recoveries (Sessions 6, 11 and 17). *Qualification*: the comparison is based on a few cases.
+10. **Each crisis changes the system, and risk migrates.** Regulation responds to the last crisis, and activity and risk move to the parts of the system that are less regulated: from banks to shadow banks after the 1980s, from banks to funds and private credit after 2008 (Sessions 9, 13, 15 and 17; {cite:t}`CalomirisHaber2014`).
+
+## 3. Five debates
+
+The assessment includes structured debates. For each debate below, two teams defend opposing motions; each must use evidence from the course and at least three readings, and must answer the strongest argument of the other side.
+
+### Debate 1. "Financial crises are an inherent feature of market economies."
+
+*For.* Minsky's financial instability hypothesis holds that stability breeds instability; credit booms and crises recur under every monetary and regulatory regime since 1800; beliefs extrapolate good times, as diagnostic expectations predict ({cite:t}`Minsky1986`, {cite:t}`ReinhartRogoff2009`, {cite:t}`GennaioliShleifer2018`). *Against.* Crisis frequency varies enormously with institutions: banking crises almost disappeared in advanced economies between 1945 and the early 1970s, no Canadian bank failed during the Great Depression, and deposit insurance ended retail bank runs in the United States; crises are therefore products of policy choices, not of markets as such ({cite:t}`CalomirisHaber2014`, Session 6). *Key evidence*: the figure in Section 1; the calm of Bretton Woods; cross-country differences in crisis frequency.
+
+### Debate 2. "The problem of 'too big to fail' has been solved."
+
+*For.* Large banks hold several times more and better capital than before 2008, they must hold total loss-absorbing capacity and prepare resolution plans, and the market price of the implicit guarantee has fallen ({cite:t}`FSB2021TBTF`). *Against.* The first test of the framework, Credit Suisse in 2023, ended in a government-supported merger rather than a resolution, leaving an even larger bank; uninsured depositors were protected in 2023 beyond the legal limits; and the size of the largest banks relative to their home economies has grown in several countries (Session 13; {cite:t}`AdmatiHellwig2013`).
+
+### Debate 3. "Central banks should raise interest rates to lean against credit and asset-price booms."
+
+*For.* Financial imbalances build gradually and visibly; macroprudential tools are easily circumvented and politically difficult to use; the costs of crises are so large that even a small reduction in their probability justifies some cost; and low rates encourage risk-taking ({cite:t}`BorioLowe2002`, Session 16). *Against.* Interest rates are a blunt tool; calibrated models suggest that the cost in unemployment of leaning exceeds the benefit of a lower crisis probability; macroprudential tools target the vulnerability directly ({cite:t}`Svensson2017`, Session 17). *Key evidence*: the Taylor-rule comparison of Session 8, the CCyB guide of Session 17, the evidence on the effect of rates on crisis probability.
+
+### Debate 4. "Post-2008 regulation has made the financial system safer."
+
+*For.* Banks are better capitalised and more liquid; the system withstood the pandemic and the 2022-2023 rate shock without a systemic banking crisis ({cite:t}`LaevenValencia2026`). *Against.* The system withstood these shocks only because of unprecedented public support, including backstops for non-bank markets; risk has migrated to non-banks, private credit and leveraged trading strategies; and runs have become faster (Sessions 13 and 15; {cite:t}`IMF2024GFSR`).
+
+### Debate 5. "Countries facing a debt crisis after a financial crisis should restructure early rather than adjust through austerity."
+
+*For.* Debt overhang depresses investment, early restructuring reduces the eventual losses, and fiscal multipliers are large in slumps; Greece's delayed restructuring transferred claims from private to official creditors and prolonged the depression ({cite:t}`Sachs1989`, {cite:t}`ZettelmeyerTrebeschGulati2013`, {cite:t}`BlanchardLeigh2013`). *Against.* Restructuring has costs: loss of market access, damage to domestic banks holding the debt, contagion to other sovereigns and moral hazard; liquidity crises can be solved by a credible lender of last resort, as OMT showed, without restructuring (Session 12). *Key evidence*: Greece versus Ireland and Portugal; the Brady Plan; the debt-dynamics exercises of Sessions 3 and 12.
+
+## 4. A final exercise in synthesis
+
+The course's analytical results can be combined into a single assessment of any country at any date. For a country of your choice and the most recent date with data, compute: (i) the BIS credit gap and the Basel buffer guide (Sessions 1 and 17); (ii) the change in real house prices over three years (Session 16); (iii) the government's interest-growth differential and the debt-stabilising primary balance (Sessions 3 and 15); and (iv) the recent behaviour of a stress indicator (Session 16). The next cell does this for the United States as an example.
+
+#%% code
+from crisislab import filters, models
+gap = data.bis("WS_CREDIT_GAP", "Q.US.P.A.C").dropna()
+hp = np.log(data.bis_property_prices("US").dropna()) * 100
+f = data.fred(["GFDEGDQ188S", "DGS10", "GDP", "STLFSI4"])
+gdp = f["GDP"].dropna()
+g5 = ((gdp / gdp.shift(20)) ** (1 / 5) - 1)
+r10 = f["DGS10"].dropna().iloc[-60:].mean() / 100
+b = f["GFDEGDQ188S"].dropna().iloc[-1] / 100
+summary = pd.Series({
+    "Credit-to-GDP gap (pp)": gap.iloc[-1],
+    "Basel buffer guide (% of RWA)": float(filters.basel_ccyb(gap).iloc[-1]),
+    "Real house prices, 3-year change (%)": hp.iloc[-1] - hp.iloc[-13],
+    "10-year yield minus 5-year nominal growth (pp)": (r10 - g5.iloc[-1]) * 100,
+    "Federal debt (% of GDP)": b * 100,
+    "Debt-stabilising primary balance (% of GDP)": models.stabilizing_primary_balance(b, r10, g5.iloc[-1]) * 100,
+    "St. Louis Fed stress index (latest)": f["STLFSI4"].dropna().iloc[-1],
+})
+print(f"United States, latest available data (credit gap {pd.Period(gap.index[-1], 'Q')}):")
+summary.round(2)
+
+#%% md
+A dashboard of this kind is not a forecast. It summarises the vulnerabilities that, according to the evidence of the course, raise the probability and the cost of a crisis; interpreting it requires the judgement that the course has tried to develop: knowing which mechanisms are at work, how they could interact, and what the authorities could do.
+
+## 5. Open questions
+
+Several questions remain open, and the next crisis will probably test some of them. Can macroprudential policy restrain credit booms in economies where much of the credit is provided by non-banks and foreign lenders? Will the resolution regimes built after 2008 be used for a large bank, or will authorities always prefer a supported merger? How should central banks balance their role as lenders and market makers of last resort, now extended to non-banks, against the moral hazard it creates? What are the consequences of stablecoins and digital currencies for runs and for the monetary system? How large are the financial risks from climate change, and when will they materialise? And, most fundamentally, can societies that have learned the lessons of past crises avoid forgetting them, or does the memory of a crisis fade at about the speed at which the next boom builds? {cite:t}`ReinhartRogoff2009` called the belief that "this time is different" the most expensive in financial history; the purpose of studying crises is to recognise it when it returns.
+
+## Exercises
+
+:::{exercise} Your country dashboard
+:label: ex-18-1
+Adapt the dashboard of Section 4 to another country with BIS data (for example Canada, Sweden, Australia or Korea), replacing U.S.-specific series with equivalent ones (the OECD long-term interest rate series on FRED, `IRLTLT01XXM156N`, can replace the 10-year Treasury yield). Write a one-page assessment of the country's vulnerabilities, citing the relevant sessions.
+:::
+
+:::{solution} ex-18-1
+:class: dropdown
+A good answer reports each indicator with its date and source, compares it with its history (for example the percentile of the current credit gap in the country's own distribution), identifies the two or three main vulnerabilities and the mechanisms through which they could cause a crisis, and discusses what the dashboard cannot capture (non-bank credit, foreign exposures, policy credibility).
+:::
+
+:::{exercise} Debate preparation
+:label: ex-18-2
+For the debate assigned to your team, prepare a two-page brief containing: the motion; three arguments with evidence from the course (including at least one figure or table you have produced with the course data); the strongest counter-argument and your reply; and a reading list of at least five items from the course bibliography.
+:::
+
+:::{solution} ex-18-2
+:class: dropdown
+Briefs are assessed on the quality of evidence, the fairness of the statement of the opposing view, and the precision of the reply. A brief that relies only on assertion, or that ignores the strongest counter-argument, does not meet the standard.
+:::

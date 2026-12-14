@@ -1,0 +1,208 @@
+#%% md
+# Session 12. The euro-area crisis
+
+Between 2010 and 2012, five euro-area countries lost access to market financing or needed European support for their banks, Greece carried out the largest sovereign debt restructuring in history, and the survival of the single currency was openly questioned. The crisis combined three crises that reinforced each other {cite:p}`Shambaugh2012`: a banking crisis, inherited from the credit booms of the 2000s; a sovereign debt crisis, in some countries caused by fiscal profligacy and in others by the cost of rescuing banks; and a growth crisis, as countries without their own currency had to restore competitiveness by deflation. This session explains how the architecture of the monetary union made these crises possible and how they fed each other, and evaluates the policy response, from the first Greek programme to "whatever it takes".
+
+**Learning objectives.** After this session you should be able to:
+
+1. explain the design of the economic and monetary union and its gaps (no lender of last resort to sovereigns, no banking union, no fiscal union);
+2. describe the capital-flow boom to the periphery and the build-up of current-account imbalances;
+3. analyse the Greek, Irish, Portuguese, Spanish and Cypriot episodes and what distinguished them;
+4. explain the sovereign-bank doom loop and the role of TARGET2 balances;
+5. explain why the ECB's announcement of Outright Monetary Transactions lowered spreads without any purchase, using the theory of self-fulfilling debt crises;
+6. evaluate the austerity debate and the institutional reforms that followed.
+
+**Key readings.** {cite:t}`Lane2012`; {cite:t}`Shambaugh2012`; {cite:t}`DeGrauwe2012`; {cite:t}`ZettelmeyerTrebeschGulati2013`; {cite:t}`BlanchardLeigh2013`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, models, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.1f}".format
+
+#%% md
+## 1. An incomplete union
+
+The Maastricht Treaty of 1992 created a monetary union with a single central bank, the ECB, whose primary objective is price stability, but left fiscal policy and banking supervision national. Three gaps followed from this design.
+
+**No lender of last resort to sovereigns.** The Treaty prohibits the ECB from financing governments directly (Article 123) and the Union from assuming the debts of member states (the "no bail-out" clause, Article 125). A country that issues debt in a currency it does not control is in the position of an emerging economy that borrows in dollars: it can be forced into default by a liquidity crisis, because no central bank stands ready to buy its debt {cite:p}`DeGrauwe2012`. The United Kingdom, with higher debt and deficits than Spain in 2011, paid much lower yields.
+
+**No banking union.** Banks were supervised and, if necessary, rescued by national authorities, so a country's banks were only as safe as its government, and its government was exposed to its banks: the doom loop of Session 3, now operating within each country of a monetary union.
+
+**No fiscal union.** Unlike U.S. states, euro-area members had no common budget to cushion asymmetric shocks. {cite:t}`Mundell1961` had argued that a currency area works when labour is mobile or fiscal transfers are available; the euro area had limited labour mobility and almost no transfers. The fiscal rules of the Stability and Growth Pact (deficits below 3 percent of GDP, debt below 60 percent) were meant to prevent fiscal crises but were weakly enforced, and they addressed public, not private, debt.
+
+## 2. The boom: convergence and imbalances
+
+With the introduction of the euro in 1999 (and Greece's entry in 2001), the long-term interest rates of the periphery converged to German levels. Investors treated the debts of all members as close substitutes, despite the no-bail-out clause.
+
+#%% code
+codes = {"GR": "Greece", "PT": "Portugal", "IE": "Ireland", "ES": "Spain", "IT": "Italy", "FR": "France"}
+y = pd.concat([data.fred(f"IRLTLT01{c}M156N").iloc[:, 0].rename(c) for c in [*codes, "DE"]], axis=1, sort=True)
+spreads = y[list(codes)].sub(y["DE"], axis=0).rename(columns=codes).loc["1995":]
+
+fig, ax = plt.subplots(figsize=(9.5, 4.6))
+for (lab, s), c in zip(spreads.items(), plotting.PALETTE):
+    ax.plot(s.index, s, color=c, lw=1.3, label=lab)
+plotting.mark_events(ax, {"2001-01-01": "Greece joins", "2009-10-20": "Greek deficit revised",
+                          "2012-07-26": "Whatever it takes"}, y=0.97, fontsize=8)
+ax.axhline(0, color=plotting.TEXT2, lw=0.8)
+ax.set_ylabel("Spread over German 10-year yield, pp")
+ax.set_title("Ten-year government bond spreads over Germany, 1995-2026")
+ax.legend(loc="center left", fontsize=8)
+plotting.source_note(fig, "Monthly averages. Source: OECD Main Economic Indicators via FRED.")
+plt.show()
+spreads.loc[["2007-06-01", "2010-05-01", "2011-11-01", "2012-07-01", "2013-07-01", "2019-06-01"]].round(1)
+
+#%% md
+Spreads were close to zero from the early 2000s to 2008. Cheap borrowing financed different booms in different countries. In Ireland and Spain, it financed bank lending for construction and housing; both countries ran fiscal surpluses and had low public debt before 2008. In Greece, it financed persistent public deficits, which official statistics understated. In Portugal, it financed a decade of slow growth with rising public and private debt. Capital flowed from the core, largely through banks in Germany, France and the Netherlands, to the periphery, and current-account balances diverged.
+
+#%% code
+jst = data.jst()
+ca = (jst.assign(ca_gdp=jst.ca / jst.gdp * 100)
+         .pivot(index="year", columns="country", values="ca_gdp")
+         [["Germany", "Netherlands", "Italy", "Spain", "Portugal", "Ireland"]].loc[1995:2015])
+fig, ax = plt.subplots()
+for (lab, s), c in zip(ca.items(), plotting.PALETTE):
+    ax.plot(s.index, s, color=c, marker="o", ms=3, label=lab)
+ax.axhline(0, color=plotting.TEXT2, lw=0.8)
+ax.set_ylabel("Current account, % of GDP")
+ax.set_title("Current-account imbalances within the euro area")
+ax.legend(loc="lower left", fontsize=8, ncol=2)
+plotting.source_note(fig, "Greece is not covered by the JST database; Irish data after 2015 are distorted by multinational accounting. Source: JST R6.")
+plt.show()
+
+#%% md
+By 2007-2008 Spain and Portugal ran current-account deficits of around 10 percent of GDP (Greece's deficit was larger still), while Germany and the Netherlands ran surpluses of 6 to 8 percent. Unit labour costs in the periphery rose much faster than in Germany, where wage moderation after 2003 improved competitiveness. When the inflows stopped, the periphery faced the sudden-stop adjustment of Session 3 without the option of devaluation.
+
+## 3. The crisis, country by country
+
+**Greece.** In October 2009 the newly elected Greek government announced that the 2009 deficit would be about 12.7 percent of GDP, more than twice the previous estimate; the figure was later revised to over 15 percent, and public debt to about 127 percent of GDP. Spreads rose, and in May 2010 Greece received a first programme of 110 billion euros from euro-area governments and the IMF, conditional on fiscal consolidation and structural reforms. The programme assumed that the debt was sustainable; it was not. In March 2012 the private-sector involvement (PSI) exchanged about 200 billion euros of Greek bonds held by private investors for new bonds with a lower face value and longer maturities. {cite:t}`ZettelmeyerTrebeschGulati2013` estimate that private creditors lost about 59 to 65 percent of the present value of their claims, and that the exchange reduced Greek debt by more than 50 percent of 2012 GDP; the use of collective action clauses, retrofitted by Greek law into bonds issued under Greek law, made it the largest sovereign default on record. A third programme followed in 2015, after the referendum and capital controls of that summer.
+
+**Ireland.** Ireland's crisis was a banking crisis that became a sovereign crisis. On 30 September 2008 the government guaranteed almost all liabilities of its six domestic banks, which had financed a property boom with wholesale funding. As property losses mounted, the guarantee turned bank debts into public debts: the gross fiscal cost of the banking crisis was about 38 percent of GDP in the Laeven-Valencia data (Session 1), and public debt rose from 24 percent of GDP in 2007 to more than 110 percent by 2012. Ireland received a programme of 85 billion euros in November 2010 and exited it in December 2013.
+
+**Portugal** received a programme of 78 billion euros in May 2011 after spreads became unsustainable. **Spain**'s crisis was a banking crisis concentrated in the savings banks (cajas) exposed to construction; in June 2012 the euro area lent up to 100 billion euros to recapitalise them, and Bankia, formed from merged cajas, needed one of the largest bank rescues in Europe. **Italy** had high public debt but no boom; its spreads rose in the second half of 2011 through contagion and doubts about its growth and political stability. **Cyprus**, whose banks had assets of several times GDP and large losses on Greek bonds, received a programme in March 2013 that required the bail-in of uninsured depositors in its two largest banks and imposed capital controls within the euro area.
+
+## 4. The doom loop and TARGET2
+
+The crisis showed the sovereign-bank nexus at work. Banks held large amounts of their own governments' bonds, which carried zero risk weights under capital rules; as sovereign spreads rose, banks lost capital and access to collateralised funding, and governments' contingent liabilities to their banks rose. During the crisis, banks in the periphery increased their holdings of domestic sovereign debt, partly with cheap ECB funding. {cite:t}`AcharyaEisertEufingerHirsch2018` show that banks with large exposures to stressed sovereigns cut lending to firms, with real effects on investment and employment.
+
+The private capital flight from the periphery shows up in the balances of the TARGET2 payment system. When a depositor moves funds from a Spanish to a German bank, the Spanish bank pays through its central bank, which acquires a liability to the Eurosystem, while the Bundesbank acquires a claim. In a fixed exchange-rate system, such a flight would drain reserves and force a devaluation; in the monetary union, the Eurosystem automatically refinances it, as long as banks in the periphery have eligible collateral to borrow from their national central bank {cite:p}`Whelan2014`.
+
+#%% code
+t2 = pd.concat({c: data.ecb("TGB", f"M.{k}.N.A094T.U2.EUR.E") / 1e3 for k, c in
+                [("DE", "Germany"), ("NL", "Netherlands"), ("IT", "Italy"), ("ES", "Spain"),
+                 ("GR", "Greece"), ("PT", "Portugal"), ("IE", "Ireland")]}, axis=1)
+fig, ax = plt.subplots()
+for (lab, s), c in zip(t2.items(), plotting.PALETTE):
+    ax.plot(s.index, s, color=c, lw=1.3, label=lab)
+ax.axhline(0, color=plotting.TEXT2, lw=0.8)
+ax.set_ylabel("Billions of euros")
+ax.set_title("TARGET2 balances of selected national central banks")
+ax.legend(loc="upper left", fontsize=8, ncol=2)
+plotting.source_note(fig, "Source: ECB Data Portal (TGB dataset), end of month.")
+plt.show()
+t2.loc[["2008-12-01", "2012-08-01", "2014-12-01"]].round(0)
+
+#%% md
+The Bundesbank's claim rose from about 115 billion euros at the end of 2008 to about 750 billion in August 2012, mirrored by liabilities of the Spanish, Italian, Greek, Irish and Portuguese central banks. {cite:t}`SinnWollmershauser2012` interpreted the balances as a hidden bail-out that exposed German taxpayers; others argued that they were the accounting counterpart of a balance-of-payments crisis within a union, and that the exposure arose from the risk of a break-up rather than from the balances themselves. The balances rose again after 2015, for a different reason: the ECB's asset purchases were settled through TARGET2 and often involved sellers holding accounts in Germany.
+
+## 5. Self-fulfilling debt crises and "whatever it takes"
+
+### 5.1 Multiple equilibria in sovereign debt
+
+{cite:t}`CalvoServicing1988` and {cite:t}`ColeKehoe2000` show that a government can face multiple equilibria in its debt market. If investors expect repayment, they lend at a low rate, debt is sustainable and the expectation is justified. If they expect default, they demand a high rate, which raises the debt burden and makes default more likely, also justifying the expectation. The debt-dynamics equation of Session 3 makes the mechanism concrete: whether debt is stable depends on $r - g$, and $r$ depends on market expectations.
+
+#%% code
+b0 = 1.2           # debt of 120% of GDP
+g = 0.02           # nominal growth
+pb = 0.01          # primary surplus of 1% of GDP
+fig, ax = plt.subplots()
+for r, c in [(0.03, plotting.PALETTE[0]), (0.05, plotting.PALETTE[3]), (0.07, plotting.PALETTE[1])]:
+    ax.plot(models.debt_path(b0, r, g, pb, 15) * 100, color=c, marker="o", ms=3,
+            label=f"Effective interest rate {r:.0%}")
+ax.set_xlabel("Years")
+ax.set_ylabel("Debt, % of GDP")
+ax.set_title("The same fiscal policy, different market expectations")
+ax.legend(loc="upper left")
+plt.show()
+for r in [0.03, 0.05, 0.07]:
+    print(f"r = {r:.0%}: stabilising primary balance {models.stabilizing_primary_balance(b0, r, g):.1%} of GDP")
+
+#%% md
+With debt at 120 percent of GDP, growth of 2 percent and a primary surplus of 1 percent of GDP, debt is almost stable if investors charge 3 percent, rises if they charge 5 percent, and rises rapidly at 7 percent; the surplus needed to stabilise debt varies from about 1 to almost 6 percent of GDP. Because the effective interest rate on the stock of debt adjusts only as debt is rolled over, a temporary spike in yields need not be fatal; a persistent one is. An institution willing to buy unlimited amounts of debt when yields rise for non-fundamental reasons can eliminate the bad equilibrium, and in principle need never buy.
+
+### 5.2 The ECB's response
+
+The ECB's response evolved slowly. It provided unlimited liquidity to banks from October 2008 and bought sovereign bonds in limited amounts under the Securities Markets Programme from May 2010, but it raised interest rates in April and July 2011, as the crisis was spreading to Italy and Spain. Under its new president Mario Draghi, it cut rates in late 2011 and provided about one trillion euros of three-year loans to banks in December 2011 and February 2012 (the LTROs), which banks partly used to buy sovereign bonds.
+
+The turning point came on 26 July 2012, when Draghi said in London that, within its mandate, the ECB was ready to do whatever it takes to preserve the euro. On 6 September 2012 the ECB announced Outright Monetary Transactions (OMT): potentially unlimited purchases of the short-term bonds of countries that accepted a programme with the European Stability Mechanism, a condition designed to address the moral hazard of a central bank backstop. The figure in Section 2 shows that spreads fell steeply after the announcement. OMT has never been used. {cite:t}`KrishnamurthyNagelVissingJorgensen2018` find that the announcement lowered yields mainly by reducing the default and redenomination risk premia, consistent with the elimination of a bad equilibrium, and the Court of Justice of the European Union confirmed the legality of the programme in 2015. The ECB later began large-scale purchases of government bonds in 2015, mainly to counter low inflation.
+
+## 6. Austerity
+
+Programme countries undertook large fiscal consolidations. Greece's primary balance moved from a deficit of more than 10 percent of GDP in 2009 to a small surplus by 2013, while its real GDP fell by about a quarter between 2008 and 2013. The case for consolidation was that markets would not finance continued deficits and that credible plans would restore confidence and growth ("expansionary austerity"). The case against was that multipliers were large in a recession with constrained monetary policy and impaired banks (Session 3), so that consolidation would lower GDP and could raise the debt ratio. {cite:t}`BlanchardLeigh2013` found that forecasts systematically underestimated the output losses of countries that consolidated more, implying multipliers well above the 0.5 assumed, which supported the second view. Defenders of the programmes point out that the alternative to consolidation for countries without market access was not stimulus but disorderly default, so the realistic question was the pace of adjustment and the amount of official financing, not whether to adjust.
+
+## 7. Institutional reforms
+
+The crisis led to the institutions that the original design lacked, in partial form. The **European Stability Mechanism** (2012), a permanent fund with 500 billion euros of lending capacity, replaced the temporary EFSF. The **banking union** transferred the supervision of significant banks to the ECB (Single Supervisory Mechanism, November 2014) and created a Single Resolution Mechanism with a common fund (2016), along with rules requiring the bail-in of creditors before public money is used. The third pillar, a European deposit insurance scheme, has not been agreed. Fiscal rules were tightened (the Fiscal Compact) and then revised in 2024. During the pandemic, the EU issued common debt on a large scale for the first time to finance the NextGenerationEU recovery fund (Session 13), and in 2022 the ECB created a Transmission Protection Instrument to counter unwarranted spread increases, a successor to OMT without a full programme condition.
+
+## 8. Summary
+
+The euro area's crisis grew out of an architecture without a lender of last resort to sovereigns, a banking union or a fiscal union, and out of capital flows that financed housing booms in Ireland and Spain and public deficits in Greece and Portugal. When the flows stopped, banking and sovereign crises reinforced each other, private capital flight appeared in TARGET2 balances, and countries had to adjust through deflation and austerity, with large output losses. Greece restructured its debt in 2012. The ECB's commitment to do "whatever it takes", formalised in OMT, ended the acute phase by removing the bad equilibrium in sovereign debt markets, without a single purchase. The reforms that followed (ESM, banking union, common debt during the pandemic) filled some of the gaps.
+
+## Exercises
+
+:::{exercise} Contagion within the euro area
+:label: ex-12-1
+Compute the correlation of monthly changes in the spreads of Italy and Spain with those of Greece over 2008-2009, 2010-2012 and 2013-2019. Then repeat with the spread changes of Italy and Spain regressed on the Greek spread change. How would the Forbes-Rigobon argument of Session 7 apply here?
+:::
+
+:::{solution} ex-12-1
+:class: dropdown
+```python
+ds = spreads.diff()
+for a, b in [("2008", "2009"), ("2010", "2012"), ("2013", "2019")]:
+    print(a, b, ds.loc[a:b, ["Greece", "Italy", "Spain"]].corr().loc["Greece", ["Italy", "Spain"]].round(2).to_dict())
+```
+Correlations are much higher in 2010-2012. Greek spread volatility was also much higher, so part of the rise is the mechanical effect identified by Forbes and Rigobon; a test for contagion should compare regression coefficients, or adjust the correlations for the change in variance, and consider common shocks such as euro-area break-up risk.
+:::
+
+:::{exercise} A debt sustainability analysis for Greece in 2010
+:label: ex-12-2
+Greece's debt was about 127 percent of GDP at the end of 2009 (later revised up). The first programme assumed nominal growth turning positive from 2012 and an effective interest rate of about 4 to 5 percent on official loans. Using `models.debt_path`, construct a baseline in which debt peaks around 150 percent of GDP, and then a scenario with nominal GDP falling by 3 percent a year for four years (what actually happened). What primary surplus would have been needed to stabilise debt in the second scenario? Discuss what this implies for the decision not to restructure in 2010.
+:::
+
+:::{solution} ex-12-2
+:class: dropdown
+```python
+base = models.debt_path(1.27, 0.045, [-0.02, 0.0, 0.03, 0.04] + [0.04] * 6, [-0.05, -0.02, 0.0, 0.02] + [0.04] * 6, 10)
+bad = models.debt_path(1.27, 0.045, [-0.03] * 4 + [0.02] * 6, [-0.05, -0.02, 0.0, 0.01] + [0.02] * 6, 10)
+print(base.round(2).tolist()); print(bad.round(2).tolist())
+print(models.stabilizing_primary_balance(bad.iloc[4], 0.045, -0.03))
+```
+With falling nominal GDP, stabilising a debt ratio of more than 160 percent would have required primary surpluses close to 13 percent of GDP, which is not politically or economically feasible. The debt was unsustainable in 2010 under realistic assumptions, and the delay in restructuring transferred claims from private to official creditors.
+:::
+
+:::{exercise} TARGET2 and break-up risk
+:label: ex-12-3
+Plot the sum of the TARGET2 liabilities of Italy, Spain, Greece, Portugal and Ireland together with the average of their 10-year spreads over Germany, both standardised, from 2008 to 2014. What does the joint behaviour suggest about the relation between private capital flight and break-up risk? What happened to TARGET2 balances after 2015, and why?
+:::
+
+:::{solution} ex-12-3
+:class: dropdown
+```python
+liab = -t2[["Italy", "Spain", "Greece", "Portugal", "Ireland"]].sum(axis=1)
+avg_spread = spreads[["Italy", "Spain", "Greece", "Portugal", "Ireland"]].mean(axis=1)
+z = pd.concat([liab, avg_spread], axis=1, keys=["TARGET2 liabilities", "average spread"]).loc["2008":"2014"]
+((z - z.mean()) / z.std()).plot(); plt.show()
+```
+Both rose together until mid-2012 and fell after the OMT announcement. After 2015 the balances rose again because of the settlement of ECB asset purchases, while spreads stayed low: the balances are not a measure of stress in that period.
+:::

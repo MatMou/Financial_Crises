@@ -1,0 +1,214 @@
+#%% md
+# Session 6. Bretton Woods, the debt crisis of the 1980s and the savings and loan crisis
+
+The quarter century after 1945 was the calmest in the history of banking. Session 1 showed that banking crises almost disappeared between the late 1940s and the early 1970s. This session asks why, and why the calm ended. The answer combines three elements: an international monetary system that limited capital movements, domestic regulation that limited competition and risk-taking in banking, and macroeconomic conditions (fast growth, low real interest rates) that made debts easy to service. The system's internal contradiction, identified by Robert Triffin, brought down the fixed exchange rates in 1971-1973; the inflation, oil shocks and disinflation that followed produced the two major crises of the 1980s, the Latin American debt crisis and the U.S. savings and loan crisis.
+
+**Learning objectives.** After this session you should be able to:
+
+1. explain the design of the Bretton Woods system and the role of capital controls and financial repression in the stability of the period;
+2. state the Triffin dilemma and trace the collapse of the system from the London Gold Pool to generalised floating in 1973;
+3. explain petrodollar recycling and the mechanism by which the Volcker disinflation triggered the Latin American debt crisis;
+4. evaluate the management of the debt crisis, from rescheduling to the Brady Plan;
+5. analyse the savings and loan crisis as an interaction of interest-rate risk, deregulation, deposit insurance and regulatory forbearance.
+
+**Key readings.** {cite:t}`Eichengreen2008`, chapters 4 and 5; {cite:t}`BordoEichengreen1993`; {cite:t}`Sachs1989`; {cite:t}`FDIC1997`, chapters 4 and 5; {cite:t}`CurryShibut2000`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, ews, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.2f}".format
+
+#%% md
+## 1. The design of Bretton Woods
+
+The conference held at Bretton Woods, New Hampshire, in July 1944 designed an international monetary order intended to avoid the failures of the interwar period: the deflationary bias of the gold standard, competitive devaluations and destabilising capital flight. Two plans framed the negotiation. John Maynard Keynes, for Britain, proposed an International Clearing Union that would issue its own reserve unit and impose adjustment obligations on surplus as well as deficit countries. Harry Dexter White, for the United States, proposed a smaller stabilisation fund. The outcome was closer to White's plan, reflecting U.S. economic dominance.
+
+Under the agreement, each member declared a par value for its currency in terms of gold or the U.S. dollar, and the United States undertook to convert dollars held by foreign monetary authorities into gold at 35 dollars per ounce. Par values could be changed in case of "fundamental disequilibrium", a term never precisely defined, which made the system an *adjustable peg*. The International Monetary Fund lent to members with temporary balance-of-payments difficulties, and the International Bank for Reconstruction and Development (the World Bank) financed reconstruction and development. Crucially, the Articles of Agreement allowed members to control capital movements. In the language of the trilemma (Session 4), Bretton Woods chose fixed exchange rates and monetary autonomy, and gave up capital mobility. Most European currencies became convertible for current-account transactions only at the end of 1958.
+
+## 2. The golden age and financial repression
+
+Between 1950 and 1973 the advanced economies grew faster than in any other period, inflation was moderate until the late 1960s, and systemic banking crises were almost absent. Several features of the period contributed to banking stability. Capital controls limited the sudden capital flows that had destabilised banking systems before the war. Domestic regulation limited competition: interest-rate ceilings on deposits, restrictions on entry and branching, credit controls and, in many countries, directed lending. Banks held large amounts of government debt. {cite:t}`ReinhartSbrancia2015` call this set of policies **financial repression** and show that it also helped governments reduce the large debts inherited from the war, by keeping nominal interest rates below inflation: negative real rates "liquidated" a substantial part of the debt.
+
+The next figure shows the U.S. real short-term interest rate (the three-month Treasury bill rate minus twelve-month consumer price inflation) and the share of countries in a banking crisis from the Reinhart-Rogoff data.
+
+#%% code
+f = data.fred(["TB3MS", "CPIAUCSL"]).dropna()
+real = (f["TB3MS"] - f["CPIAUCSL"].pct_change(12) * 100).loc["1948":"1999"]
+rr = data.reinhart_rogoff()
+rr = rr[rr["independence"].fillna(1) == 1]
+bank = rr[rr.year.between(1946, 2000)].groupby("year")["banking"].mean() * 100
+
+fig, axes = plt.subplots(2, 1, figsize=(9, 5.6), sharex=False)
+axes[0].plot(real.index, real, color=plotting.PALETTE[0], lw=1.2)
+axes[0].axhline(0, color=plotting.TEXT2, lw=0.8)
+axes[0].set_title("U.S. real three-month Treasury bill rate (%)")
+axes[1].plot(bank.index, bank, color=plotting.PALETTE[1])
+axes[1].set_title("Share of independent countries in a banking crisis (%)")
+plotting.source_note(fig, "Sources: FRED (TB3MS, CPIAUCSL); Reinhart and Rogoff global crises data.")
+plt.show()
+
+#%% md
+Real interest rates were close to zero or negative for long stretches of the 1950s and the 1970s, and sharply positive after 1980. Banking crises reappeared from the late 1970s and became widespread in the 1980s and 1990s. The temporal coincidence of liberalisation and crises is suggestive rather than conclusive, since many things changed at the same time, but {cite:t}`KaminskyReinhart1999` find that financial liberalisation preceded most of the banking crises in their sample, typically by a few years.
+
+## 3. The Triffin dilemma and the end of fixed rates
+
+{cite:t}`Triffin1960` identified a contradiction at the heart of the system. The world economy needed growing international reserves, and these were supplied mainly by U.S. balance-of-payments deficits, which put dollars in the hands of foreign central banks. But as foreign official dollar holdings grew relative to the U.S. gold stock (they exceeded it from the early 1960s), the credibility of the U.S. commitment to convert dollars into gold at 35 dollars per ounce weakened. If the United States stopped running deficits, the world would be short of liquidity; if it continued, confidence in the dollar would eventually collapse.
+
+The United States and its partners tried several patches. The London Gold Pool (1961-1968) pooled central bank gold to hold the market price of gold at 35 dollars; it collapsed in March 1968, when the market price was allowed to rise while official transactions remained at the official price (the two-tier market). The IMF created Special Drawing Rights in 1969 as a supplementary reserve asset. The United States imposed controls on capital outflows, such as the Interest Equalization Tax of 1963. None of these measures addressed the underlying problem, which was aggravated in the late 1960s by U.S. inflation linked to the Vietnam War and expanded social spending.
+
+On 15 August 1971, President Nixon suspended the convertibility of the dollar into gold, imposed a 10 percent surcharge on imports and introduced wage and price controls. The Smithsonian Agreement of December 1971 realigned exchange rates and raised the official gold price to 38 dollars, but the new parities did not hold. After further speculative attacks, the major currencies floated against the dollar from March 1973. {cite:t}`BordoEichengreen1993` discuss whether the system could have been saved; most contributors conclude that, with growing capital mobility and divergent national inflation preferences, the adjustable peg had become unsustainable.
+
+#%% code
+fx = data.fred(["EXGEUS", "EXJPUS", "EXUSUK"]).loc["1971":"1990"].dropna()
+idx = pd.DataFrame({
+    "Deutsche mark": fx["EXGEUS"].iloc[0] / fx["EXGEUS"] * 100,          # DEM per USD -> USD value of DEM
+    "Japanese yen": fx["EXJPUS"].iloc[0] / fx["EXJPUS"] * 100,
+    "Pound sterling": fx["EXUSUK"] / fx["EXUSUK"].iloc[0] * 100,         # USD per GBP
+})
+fig, ax = plt.subplots()
+for (lab, s), c in zip(idx.items(), plotting.PALETTE):
+    ax.plot(s.index, s, color=c, label=lab)
+plotting.mark_events(ax, {"1971-08-15": "Nixon shock", "1973-03-01": "Generalised float",
+                          "1985-09-22": "Plaza Accord"})
+ax.axhline(100, color=plotting.TEXT2, lw=0.8)
+plotting.label_lines(ax)
+ax.set_xlim(right=pd.Timestamp("1993-06-01"))
+ax.set_ylabel("Dollar value of the currency, Jan 1971 = 100")
+ax.set_title("The end of fixed exchange rates: three currencies against the dollar")
+plotting.source_note(fig, "Source: Federal Reserve H.10 via FRED.")
+plt.show()
+
+#%% md
+## 4. Oil shocks and petrodollar recycling
+
+The first oil shock followed the Arab oil embargo of October 1973: OPEC's posted price for crude oil roughly quadrupled between October 1973 and January 1974. The second followed the Iranian revolution in 1979 and the outbreak of war between Iran and Iraq in 1980. Oil exporters ran large current-account surpluses, which they deposited largely with international banks in London and New York, in the offshore eurodollar market. The banks lent these funds to governments and public enterprises in developing countries, mostly through syndicated loans at floating interest rates indexed to the London interbank offered rate (LIBOR). The process, called **petrodollar recycling**, was encouraged by Western governments as a way to finance oil-importing developing countries and avoid a collapse in world demand.
+
+Lending looked safe at the time. Real interest rates were low or negative, commodity exporters' revenues were rising, and the U.S. bankers' maxim that "countries don't go bankrupt", often attributed to Citicorp's chairman Walter Wriston, summarised a widespread view. Latin American external debt rose several-fold during the 1970s. Two features made the debt vulnerable: it carried floating rates, so that a rise in U.S. interest rates fed directly into debt service, and it was short-term or had to be rolled over, so that a stop in new lending would force immediate adjustment.
+
+## 5. The Latin American debt crisis
+
+On 6 October 1979 the Federal Reserve under Paul Volcker shifted to targeting the growth of bank reserves to bring down inflation, letting interest rates rise as far as necessary. The federal funds rate reached 19 percent in mid-1981. The United States entered recession in 1980 and again in 1981-1982, commodity prices fell, and the dollar appreciated, all of which raised the burden of dollar debt for commodity exporters.
+
+#%% code
+ff = data.fred("FEDFUNDS").loc["1970":"1995", "FEDFUNDS"]
+latam = ["Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Costa Rica", "Dominican Republic",
+         "Ecuador", "El Salvador", "Guatemala", "Honduras", "Mexico", "Nicaragua", "Panama", "Paraguay",
+         "Peru", "Uruguay", "Venezuela"]
+la = rr[rr.country.isin(latam) & rr.year.between(1970, 1995)]
+default_share = la.groupby("year")["external_default"].mean() * 100
+
+fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.6))
+axes[0].plot(ff.index, ff, color=plotting.PALETTE[0], lw=1.2)
+axes[0].set_title("Federal funds rate (%)")
+axes[1].plot(default_share.index, default_share, color=plotting.PALETTE[1], marker="o", ms=3)
+axes[1].set_title("Latin American countries in external default (%)")
+plotting.source_note(fig, f"{len(latam)} Latin American countries. Sources: FRED (FEDFUNDS); Reinhart and Rogoff global crises data.")
+plt.show()
+
+#%% md
+In August 1982 Mexico announced that it could not meet payments on its external debt. Commercial bank lending to the region stopped, and within a year most Latin American countries, along with others such as the Philippines and several African countries, had sought to reschedule their debts. The figure shows the share of Latin American countries in external default rising from almost none in the late 1970s to most of the region by 1983, where it stayed for the rest of the decade.
+
+The crisis threatened the largest U.S. banks: the loans of the nine money-centre banks to developing countries were far larger than their capital {cite:p}`FDIC1997`. Had the loans been marked to market, several would have been insolvent. The official response therefore aimed to protect the banking system while avoiding outright default. The IMF lent to debtor countries on the condition that commercial banks continued to lend ("concerted lending") and that the debtors adopted adjustment programmes. Banks were allowed to keep the loans at face value and to build loss reserves gradually. The Baker Plan of 1985 called for new lending linked to structural reforms, with little success.
+
+The strategy bought time for banks at the expense of debtor countries. Latin America transferred resources abroad on a large scale during the 1980s, investment collapsed, inflation accelerated in several countries, and income per capita in much of the region was lower at the end of the decade than at the start, which is why it is remembered as the "lost decade". {cite:t}`Sachs1989` argued that the debt overhang itself discouraged investment and reform, because much of the return would accrue to creditors, and that debt reduction could benefit both sides. The **Brady Plan** of March 1989 adopted this view: banks exchanged their loans for new bonds with reduced principal or interest, partly collateralised by U.S. Treasury zero-coupon bonds, and Mexico concluded the first agreement in 1989-1990. The Brady bonds created a liquid market in emerging-market sovereign debt that became the basis of the capital flows of the 1990s (Session 7).
+
+## 6. The U.S. savings and loan crisis
+
+### 6.1 Interest-rate risk
+
+Savings and loan associations (thrifts) were the core of U.S. housing finance. They took short-term savings deposits and made long-term fixed-rate mortgages, the most extreme form of maturity transformation in the banking system. Regulation Q capped the interest rates they could pay, with a small premium over commercial banks, which protected their margin as long as market rates were below the ceilings. When inflation and market rates rose in the 1970s, depositors moved to money-market mutual funds, which paid market rates; when the ceilings were relaxed, the thrifts' cost of funds rose while the yield on their old mortgage portfolios hardly moved.
+
+The next figure illustrates the squeeze with a stylised calculation. The yield on a portfolio of long-term fixed-rate loans written over the previous ten years is approximated by the ten-year moving average of the Aaa corporate bond yield, and the cost of funds by the three-month Treasury bill rate. The proxy is crude (mortgage rates were higher than Aaa yields, and deposit rates lagged bill rates), but the timing is informative.
+
+#%% code
+r = data.fred(["AAA", "TB3MS"]).dropna().loc["1955":"1995"]
+portfolio = r["AAA"].rolling(120).mean()
+spread = portfolio - r["TB3MS"]
+fig, ax = plt.subplots()
+ax.plot(portfolio.index, portfolio, color=plotting.PALETTE[0], label="Proxy portfolio yield (10-year average of Aaa yield)")
+ax.plot(r.index, r["TB3MS"], color=plotting.PALETTE[1], label="Cost of funds proxy (3-month Treasury bill)")
+ax.fill_between(spread.index, portfolio, r["TB3MS"], where=spread < 0, color=plotting.PALETTE[7], alpha=0.25,
+                lw=0, label="Negative margin")
+ax.set_xlim(pd.Timestamp("1965-01-01"), pd.Timestamp("1995-12-01"))
+ax.set_ylabel("Percent")
+ax.set_title("Why the thrifts became insolvent: a stylised maturity mismatch")
+ax.legend(loc="upper left", fontsize=8)
+plotting.source_note(fig, "Sources: Moody's Aaa yield and Treasury bill rate via FRED; author's calculations.")
+plt.show()
+
+#%% md
+Smaller squeezes in 1969-1970 and 1973-1974 had already pushed depositors towards money-market instruments. Between 1979 and 1982 the cost of short-term funds exceeded the yield on a portfolio of loans written over the previous decade by several percentage points. Most thrifts lost money on their core business, and the market value of their mortgage portfolios fell well below the value of their deposits. By 1982 the industry as a whole was insolvent on a market-value basis, although it remained solvent in its accounts, which recorded mortgages at historical cost {cite:p}`Kane1989`.
+
+### 6.2 Deregulation, forbearance and moral hazard
+
+The policy response combined deregulation with forbearance. The Depository Institutions Deregulation and Monetary Control Act of 1980 phased out deposit-rate ceilings and raised the deposit insurance limit from 40,000 to 100,000 dollars per account. The Garn-St Germain Act of 1982 allowed thrifts to invest in commercial real estate, consumer loans and other assets outside housing. Regulators lowered capital requirements and allowed accounting practices (such as "supervisory goodwill") that kept insolvent institutions open. Some states, notably Texas and California, deregulated state-chartered thrifts even further.
+
+The combination created the incentive analysed in Session 2: the owners of an insolvent but open thrift with insured deposits had nothing left to lose and everything to gain from risky investments, which **gambling for resurrection** would provide if they succeeded, while the losses would fall on the insurance fund. Many thrifts grew rapidly by offering high rates on insured deposits, often obtained through brokers, and invested in commercial real estate and junk bonds. When the oil-price collapse of 1986 hit Texas real estate and the Tax Reform Act of 1986 reduced the tax advantages of real estate investment, losses mounted. Fraud played a role in some prominent cases. The thrift insurance fund, the FSLIC, became insolvent in 1987.
+
+### 6.3 Resolution and cost
+
+The Financial Institutions Reform, Recovery and Enforcement Act of 1989 abolished the FSLIC, transferred thrift insurance to the FDIC and created the Resolution Trust Corporation to close insolvent thrifts and sell their assets. {cite:t}`CurryShibut2000` count 1,043 thrifts with total assets of 519 billion dollars closed between 1986 and 1995, at a total cost of about 153 billion dollars, of which about 124 billion was borne by taxpayers. The Federal Deposit Insurance Corporation Improvement Act of 1991 introduced risk-based deposit insurance premiums and **prompt corrective action**, which requires supervisors to intervene as a bank's capital falls and to close it before capital is exhausted, a direct response to the forbearance of the 1980s.
+
+The S&L crisis carries three lessons that recur in later sessions. Maturity mismatch is a source of interest-rate risk that can make a whole sector insolvent when rates rise quickly, as it did again for Silicon Valley Bank in 2023 (Session 13). Deposit insurance without effective supervision and timely closure creates incentives to gamble. And delay increases the cost of resolution: the losses grew from an estimated few tens of billions in the early 1980s to more than 150 billion as insolvent thrifts were allowed to keep operating.
+
+## 7. Summary
+
+The calm of the Bretton Woods era rested on capital controls, financial repression and fast growth. The system collapsed in 1971-1973 because of the contradiction identified by Triffin and the divergence of national policies. The 1970s recycled oil surpluses into floating-rate loans to developing countries, which became unserviceable when the Volcker disinflation raised interest rates and lowered commodity prices; the debt crisis was managed to protect creditor banks, at the cost of a lost decade in Latin America, until the Brady Plan reduced the debt. In the United States, the thrifts' maturity mismatch made them insolvent when rates rose; deregulation, deposit insurance and forbearance turned an interest-rate shock into an expensive crisis.
+
+## Exercises
+
+:::{exercise} Liquidating debt
+:label: ex-6-1
+Using the JST database, compute for the United States, the United Kingdom and France the change in the public-debt-to-GDP ratio between 1946 and 1975, and decompose it approximately into the contribution of the primary balance and of the gap between the nominal interest rate (`ltrate`) and nominal GDP growth, using the debt-dynamics equation of Session 3. What share of the decline does the interest-growth differential explain?
+:::
+
+:::{solution} ex-6-1
+:class: dropdown
+```python
+jst = data.jst()
+for iso in ["USA", "GBR", "FRA"]:
+    d = jst[(jst.iso == iso) & jst.year.between(1946, 1975)].set_index("year")
+    g = d.gdp.pct_change()
+    r = d.ltrate / 100
+    b = d.debtgdp
+    rg = (b.shift(1) * (r - g) / (1 + g)).sum()      # contribution of r - g
+    total = b.iloc[-1] - b.iloc[0]
+    print(iso, round(total, 2), "of which r-g:", round(rg, 2), "residual (primary balance etc.):", round(total - rg, 2))
+```
+The long-term rate overstates the effective rate on the debt early in the period, but the differential term explains a large share of the decline in all three countries, consistent with {cite:t}`ReinhartSbrancia2015`.
+:::
+
+:::{exercise} Debt overhang
+:label: ex-6-2
+A country owes external debt with face value 100 and can generate a surplus for debt service equal to 40 in a good state (probability 0.5) and 10 in a bad state. A reform costing 5 today raises both outcomes by 15. Show that the country does not undertake the reform if the debt is not reduced, and find a reduction in face value that benefits both creditors and the country.
+:::
+
+:::{solution} ex-6-2
+:class: dropdown
+Without reform creditors receive the whole surplus, 0.5 x 40 + 0.5 x 10 = 25, and the country keeps nothing. With reform, surpluses are 55 and 25; with face value 100 creditors still receive everything (40 in expectation), so the country pays 5 for nothing and does not reform. If face value is reduced to 30, then with reform the country pays 30 in the good state and 25 in the bad state (expected payment 27.5 > 25, so creditors gain) and keeps 25 in the good state (expected 12.5 > 5, so the country gains). This is the logic of the Brady Plan {cite:p}`Sachs1989`.
+:::
+
+:::{exercise} A thrift balance sheet
+:label: ex-6-3
+A thrift holds 100 of 30-year fixed-rate mortgages at 8 percent, funded by 95 of deposits repriced annually and 5 of equity. Market rates on new mortgages rise to 14 percent and deposit rates to 12 percent. Compute the thrift's annual net interest income before and after the rise, and the market value of its mortgage portfolio (assume annual payments and a remaining term of 25 years). Is it solvent?
+:::
+
+:::{solution} ex-6-3
+:class: dropdown
+```python
+pmt = 100 * 0.08 / (1 - 1.08 ** -25)          # annual payment of a 25-year annuity at 8%
+mv = pmt * (1 - 1.14 ** -25) / 0.14            # value at the new 14% market rate
+print(f"NII before: {8 - 0.95 * 6:.2f} (deposits at 6%), after: {8 - 95 * 0.12:.2f}; market value of mortgages {mv:.1f}")
+```
+Net interest income turns sharply negative, and the mortgages are worth about 63, far below the 95 of deposits: the thrift is deeply insolvent at market value while its book equity is still 5.
+:::

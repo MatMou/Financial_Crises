@@ -1,0 +1,286 @@
+#%% md
+# Session 9. The global financial crisis I: the build-up
+
+The global financial crisis of 2007-2009 was the most severe since the Great Depression, and it started in a market that seemed too small to matter: U.S. subprime mortgages. This session explains how the U.S. housing boom of 1997-2006 and the financial system that financed it created the vulnerabilities that the next session shows unravelling. The story has four parts: a house-price boom and an expansion of mortgage credit to weaker borrowers; a securitisation chain that turned risky loans into securities rated as safe; a shadow banking system that financed long-term assets with short-term, runnable liabilities outside the regulatory perimeter; and global capital flows and incentives that fed the demand for apparently safe assets. Each part has its own literature and its own debates, and the session presents the main competing interpretations.
+
+**Learning objectives.** After this session you should be able to:
+
+1. document the U.S. housing and mortgage-credit boom with data and assess the competing explanations for who borrowed;
+2. explain securitisation and tranching, and compute tranche risk in the Vasicek one-factor model, including the fragility of resecuritisations;
+3. describe the institutions of shadow banking (ABCP conduits, SIVs, repo, broker-dealers, money-market funds) and explain procyclical leverage;
+4. explain the role of credit default swaps, credit ratings, regulation and global imbalances;
+5. evaluate why so few market participants anticipated the crisis.
+
+**Key readings.** {cite:t}`FCIC2011`, chapters 5-10; {cite:t}`Gorton2010`; {cite:t}`MianSufi2009`; {cite:t}`CovalJurekStafford2009`; {cite:t}`AcharyaSchnablSuarez2013`; {cite:t}`AdrianShin2010`.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy import stats
+from crisislab import data, models, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.1f}".format
+
+#%% md
+## 1. The housing boom
+
+U.S. house prices rose unusually fast and for unusually long. The next figure combines the long-run real house-price index of the JST database (annual, from 1890) with the S&P CoreLogic Case-Shiller national index (monthly, from 1987), both deflated by consumer prices.
+
+#%% code
+jst = data.jst()
+us = jst[jst.iso == "USA"].set_index("year")
+real_long = (us.hpnom / us.cpi).dropna()
+real_long = real_long / real_long.loc[2000] * 100
+cs = data.fred("CSUSHPINSA")["CSUSHPINSA"].dropna()
+cpi = data.fred("CPIAUCSL")["CPIAUCSL"].reindex(cs.index)
+real_cs = cs / cpi
+real_cs = real_cs / real_cs.loc["2000"].mean() * 100
+
+fig, ax = plt.subplots()
+ax.plot(pd.to_datetime(real_long.index.astype(str)), real_long, color=plotting.PALETTE[0], label="JST index (annual)")
+ax.plot(real_cs.index, real_cs, color=plotting.PALETTE[1], lw=1.2, label="Case-Shiller national (monthly)")
+ax.set_ylabel("Real house prices, 2000 = 100")
+ax.set_title("U.S. real house prices, 1890-2026")
+ax.legend(loc="upper left")
+plotting.source_note(fig, "Sources: JST Macrohistory Database; S&P CoreLogic Case-Shiller index and CPI via FRED.")
+plt.show()
+
+peak = cs.loc["2005":"2007"].idxmax()
+trough = cs.loc[peak:"2013"].idxmin()
+print(f"Nominal Case-Shiller: Jan 1997 to peak ({peak:%b %Y}) {cs.loc[peak] / cs.loc['1997-01'].iloc[0] - 1:+.0%}; "
+      f"peak to trough ({trough:%b %Y}) {cs.loc[trough] / cs.loc[peak] - 1:+.0%}")
+print(f"Real: Jan 1997 to peak {real_cs.loc[peak] / real_cs.loc['1997-01'].iloc[0] - 1:+.0%}; "
+      f"peak to trough {real_cs.loc[trough] / real_cs.loc[peak] - 1:+.0%}")
+
+#%% md
+For a century, U.S. real house prices moved within a narrow range, with booms that rarely exceeded 20 percent. Between 1997 and mid-2006 they rose by about three quarters in real terms, and then fell by more than a third until early 2012. National house prices had not fallen in nominal terms since the 1930s, a fact that underpinned the models used to value mortgage securities. The boom was not only American: real house prices rose even faster in Ireland, Spain and the United Kingdom, and those countries also had banking crises in 2007-2008 (Session 12).
+
+## 2. The mortgage credit boom
+
+### 2.1 Quantities
+
+Household mortgage debt rose from about 45 percent of GDP in 2000 to more than 70 percent in 2007. A growing share was financed outside the government-sponsored enterprises Fannie Mae and Freddie Mac, through **private-label** securitisation, which held subprime and Alt-A loans that did not meet the GSEs' standards.
+
+#%% code
+q = data.fred(["HHMSDODNS", "GDP", "BOGZ1FL673065105Q"]).dropna()
+q["Household mortgage debt"] = q.HHMSDODNS / 1000 / q.GDP * 100
+q["of which held by private-label ABS issuers"] = q.BOGZ1FL673065105Q / 1000 / q.GDP * 100
+w = q.loc["1985":, ["Household mortgage debt", "of which held by private-label ABS issuers"]]
+
+fig, ax = plt.subplots()
+for (lab, s), c in zip(w.items(), plotting.PALETTE):
+    ax.plot(s.index, s, color=c, label=lab)
+ax.set_ylabel("% of GDP")
+ax.set_title("U.S. household mortgage debt and private-label securitisation")
+ax.legend(loc="upper left")
+plotting.source_note(fig, "Source: Federal Reserve Financial Accounts of the United States (Z.1) and BEA via FRED.")
+plt.show()
+w.loc[["2000-01-01", "2007-01-01", "2012-01-01", "2020-01-01"]].round(1)
+
+#%% md
+Private-label securitisation grew from about 3.5 percent of GDP in 2000 to about 16 percent at its peak and has since almost disappeared. Within it, loan quality deteriorated: adjustable-rate loans with low initial "teaser" rates, interest-only and negative-amortisation loans, loans with little or no documentation of income, and loans with very high loan-to-value ratios became common in 2004-2006 {cite:p}`MayerPenceSherlund2009`. Many such loans were affordable only if house prices kept rising, so that borrowers could refinance before payments reset: speculative or Ponzi finance in Minsky's sense (Session 2).
+
+### 2.2 Who borrowed?
+
+{cite:t}`MianSufi2009` use ZIP-code data and show that in 2002-2005 mortgage credit grew fastest in ZIP codes with a high share of subprime borrowers, even though income growth there was weak or negative: the growth of credit and of income became negatively correlated, which they interpret as a shift in credit supply towards riskier borrowers. Defaults in 2007 were concentrated in the same areas. {cite:t}`AdelinoSchoarSeverino2016` challenge the interpretation. Using individual loan data, they show that the distribution of new mortgage debt across income groups did not shift towards the poor during the boom, and that middle-income and high-income borrowers accounted for a large share of the increase in defaults after 2007. On their reading, the boom was driven by expectations of rising prices across the income distribution, including by investors buying second homes, rather than by a supply shift towards the subprime segment. The two views have different policy implications: the first points to underwriting standards, the second to extrapolative expectations about prices.
+
+### 2.3 Securitisation and screening
+
+In the **originate-to-distribute** model, mortgage originators sold loans to securitisers soon after making them, so they bore little of the default risk. {cite:t}`KeysMukherjeeSeruVig2010` exploit a rule of thumb in the industry: loans to borrowers with a FICO credit score just above 620 were much easier to securitise than loans just below. Comparing borrowers on either side of the threshold, who are otherwise similar, they find that loans just above it, which were more likely to be securitised, defaulted about 10 to 25 percent more often. Lenders screened less carefully when they knew the loans would be sold.
+
+## 3. Securitisation and tranching
+
+### 3.1 The structure
+
+A residential mortgage-backed security (RMBS) pools thousands of mortgages and issues claims on their cash flows in **tranches** of different seniority. Losses are absorbed first by the most junior tranche (equity), then by the mezzanine tranches, and only then by the senior tranches. If the pool's losses are below a tranche's **attachment point**, the tranche is untouched; between the attachment and **detachment** points, it absorbs losses; above the detachment point, it is wiped out. Because the senior tranches are protected by the junior ones, they could be rated AAA even when the underlying loans were subprime. Collateralised debt obligations (CDOs) then pooled the mezzanine tranches of many RMBS and tranched them again, producing a further layer of senior securities, often rated AAA as well.
+
+### 3.2 Tranche risk in the Vasicek model
+
+The one-factor model of {cite:t}`Vasicek2002` is the simplest way to see what drives tranche risk. Each borrower defaults when a latent variable $\sqrt{\rho}\, Z + \sqrt{1-\rho}\, \varepsilon_i$ falls below $\Phi^{-1}(p)$, where $Z$ is a common factor (the housing market), $\varepsilon_i$ is idiosyncratic, $p$ is the probability of default over the life of the pool and $\rho$ is the correlation of borrowers' latent variables. In a large pool, idiosyncratic risk diversifies away and the loss rate given $Z$ is
+
+$$
+L(Z) = \text{LGD} \times \Phi\!\left(\frac{\Phi^{-1}(p) - \sqrt{\rho}\, Z}{\sqrt{1-\rho}}\right).
+$$
+
+The pool's expected loss, $p \times \text{LGD}$, does not depend on $\rho$; how it is distributed across tranches does. The next cell computes the probability that each tranche suffers any loss, for a pool with a 5 percent default probability and a 50 percent loss given default, as the correlation varies.
+
+#%% code
+tranches = {"Equity 0-3%": (0, 0.03), "Mezzanine 3-7%": (0.03, 0.07),
+            "Senior 7-15%": (0.07, 0.15), "Super senior 15-100%": (0.15, 1.0)}
+rhos = np.linspace(0.02, 0.5, 49)
+fig, ax = plt.subplots()
+for (lab, (a, d)), c in zip(tranches.items(), plotting.PALETTE):
+    ph = [models.tranche_stats(0.05, r, a, d, 0.5)["p_hit"] for r in rhos]
+    ax.plot(rhos, ph, color=c, label=lab)
+ax.set_xlabel("Correlation of borrowers' default risk, rho")
+ax.set_ylabel("Probability that the tranche suffers a loss")
+ax.set_title("Tranche risk depends on correlation, not only on the default probability")
+ax.legend(loc="center right")
+plt.show()
+
+rows = [{"rho": r, **{lab: models.tranche_stats(0.05, r, a, d)["p_hit"] for lab, (a, d) in tranches.items()}}
+        for r in [0.05, 0.1, 0.2, 0.3]]
+pd.DataFrame(rows).set_index("rho").round(4)
+
+#%% md
+When defaults are weakly correlated, the senior tranches are almost riskless: the pool's losses almost never exceed 7 percent. When correlation rises, losses become concentrated in bad states of the common factor, the equity tranche becomes less risky relative to its expected loss, and the senior tranches become much riskier. A super-senior tranche whose probability of loss is negligible at a correlation of 0.1 has a probability of more than 1 percent at 0.3. Rating agencies' models used historical data from a period in which house prices had risen almost everywhere, which pointed to low correlation across regions. A national fall in house prices is a large negative realisation of the common factor, precisely the state in which all senior tranches suffer at once.
+
+### 3.3 Resecuritisation
+
+{cite:t}`CovalJurekStafford2009` show that resecuritisation magnifies the problem. A CDO built from the mezzanine tranches of many RMBS pools does not diversify risk if the pools share the same common factor: the mezzanine tranches all suffer in the same bad states. The next cell builds such a "CDO squared". Loans in the same pool have correlation 0.2, loans in different pools have correlation $\rho_g$ through a global factor, and the CDO holds the 3-7 percent mezzanine tranches of a large number of pools. Its own senior tranche absorbs losses above 30 percent of the CDO's notional.
+
+#%% code
+def cdo_squared(pd_=0.05, rho_pool=0.2, rho_global=0.15, a=0.03, d=0.07, attach=0.30, lgd=0.5,
+                n=20_000, seed=0):
+    """Probability that the senior tranche [attach, 1] of a CDO of mezzanine tranches suffers a loss.
+
+    The global factor Z is simulated; pool factors are integrated by quadrature (many pools).
+    """
+    rng = np.random.default_rng(seed)
+    Z = rng.standard_normal(n)
+    zk, wk = np.polynomial.hermite_e.hermegauss(101)
+    wk = wk / wk.sum()
+    k = stats.norm.ppf(pd_)
+    L = lgd * stats.norm.cdf((k - np.sqrt(rho_global) * Z[:, None]
+                              - np.sqrt(rho_pool - rho_global) * zk[None, :]) / np.sqrt(1 - rho_pool))
+    mezz_loss = np.clip((L - a) / (d - a), 0, 1)
+    cdo_loss = mezz_loss @ wk                      # average mezzanine loss across pools, given Z
+    return float(np.mean(cdo_loss > attach))
+
+single = models.tranche_stats(0.05, 0.2, 0.03, 0.07)["p_hit"]
+print(f"Probability that one mezzanine tranche (3-7%) is hit: {single:.3f}")
+for rg in [0.02, 0.05, 0.10, 0.15, 0.20]:
+    print(f"  global correlation {rg:.2f}: probability that the CDO's 30-100% senior tranche is hit = {cdo_squared(rho_global=rg):.3f}")
+
+#%% md
+With little correlation across pools, the senior tranche of the CDO is safer than the mezzanine tranches it holds, as diversification would suggest. As the global correlation approaches the within-pool correlation, the CDO's senior tranche is hit in about 18 percent of scenarios, against 28 percent for a single mezzanine tranche: far from the safety its seniority suggests, because it is a concentrated bet on the national housing market. Resecuritised products were therefore extremely sensitive to the parameter that was hardest to estimate. {cite:t}`BenmelechDlugosz2009` document that most of the value of CDOs issued in 2005-2007 was rated AAA, and that these ratings were downgraded on a massive scale in 2007-2008. The issuer-pays model, in which the arranger chooses and pays the agency, and the arrangers' ability to shop among agencies, gave agencies incentives to accommodate.
+
+## 4. Shadow banking
+
+The securities were held, to a large extent, by institutions that financed them with short-term debt. This **shadow banking system** performed maturity transformation like banks, but without deposit insurance, without access to the lender of last resort and with less capital {cite:p}`Gorton2010,PozsarAdrianAshcraftBoesky2013`.
+
+**Asset-backed commercial paper (ABCP) conduits and structured investment vehicles (SIVs)** held long-term securities and issued commercial paper with maturities of days or weeks, bought mainly by money-market funds. Most conduits were sponsored by banks, which provided liquidity guarantees that allowed the commercial paper to be rated top-tier, while keeping the assets off their balance sheets and thus outside capital requirements. {cite:t}`AcharyaSchnablSuarez2013` show that these guarantees were structured to minimise regulatory capital and that, when the market froze in August 2007, the risk returned to the sponsoring banks: securitisation without risk transfer.
+
+**Repurchase agreements (repo)** are short-term loans collateralised by securities. Dealers financed their inventories, and lent to hedge funds, in the repo market. The lender applies a **haircut**, the difference between the value of the collateral and the amount lent; a haircut of 2 percent allows leverage of up to 50. {cite:t}`GortonMetrick2012` document that haircuts on private-label securitised collateral rose from near zero in early 2007 to very high levels in 2008, which forced deleveraging: a run on repo.
+
+**Broker-dealers** expanded their balance sheets by increasing leverage. {cite:t}`AdrianShin2010` show that their leverage was procyclical: asset growth and leverage growth moved together, the opposite of a passive investor whose leverage falls when asset prices rise. The Financial Accounts of the United States allow the leverage of the sector to be computed.
+
+#%% code
+z = data.fred(["BOGZ1FL664090005Q", "BOGZ1FL664190005Q"]).dropna()
+z["assets"] = z.iloc[:, 0]
+z["equity"] = z.iloc[:, 0] - z.iloc[:, 1]
+z["leverage"] = z.assets / z.equity
+z = z.loc["1990":"2012"]
+g = pd.DataFrame({"asset_growth": np.log(z.assets).diff() * 100,
+                  "leverage_growth": np.log(z.leverage).diff() * 100}).dropna()
+
+fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.8))
+axes[0].plot(z.index, z.leverage, color=plotting.PALETTE[0])
+axes[0].set_title("Leverage of U.S. security brokers and dealers")
+axes[0].set_ylabel("Total assets / (assets - liabilities)")
+axes[1].scatter(g.leverage_growth, g.asset_growth, s=14, color=plotting.PALETTE[0], alpha=0.6, edgecolor="white")
+b = np.polyfit(g.leverage_growth, g.asset_growth, 1)
+xx = np.linspace(g.leverage_growth.min(), g.leverage_growth.max(), 10)
+axes[1].plot(xx, np.polyval(b, xx), color=plotting.PALETTE[1], lw=1.2)
+axes[1].set_xlabel("Quarterly leverage growth (%)")
+axes[1].set_ylabel("Quarterly asset growth (%)")
+axes[1].set_title(f"Procyclical leverage, 1990-2012 (slope {b[0]:.2f})")
+plotting.source_note(fig, "Source: Federal Reserve Financial Accounts (Z.1), sector 66, via FRED; author's calculations.")
+plt.show()
+
+#%% md
+Leverage of the broker-dealer sector rose from about 28 in 2000 to about 46 at the end of 2007, and halved in 2008-2009. Quarterly asset growth and leverage growth are strongly positively correlated, as in {cite:t}`AdrianShin2010`. Because dealers expand their balance sheets when asset prices rise and contract them when prices fall, their behaviour amplifies price movements, the mechanism modelled by {cite:t}`BrunnermeierPedersen2009` (Session 2).
+
+**Money-market mutual funds** promised investors a stable value of one dollar per share and invested in commercial paper, repo and other short-term instruments. They were, in effect, uninsured deposits. The **GSEs**, Fannie Mae and Freddie Mac, held or guaranteed several trillion dollars of mortgages with very thin capital, under the implicit assumption of government support.
+
+#%% code
+abcp = data.fred("ABCOMP")["ABCOMP"].dropna().loc[:"2010"]
+fig, ax = plt.subplots()
+ax.plot(abcp.index, abcp, color=plotting.PALETTE[0])
+plotting.mark_events(ax, {"2007-08-09": "BNP Paribas freezes funds"}, y=0.35)
+ax.set_ylabel("Billions of dollars")
+ax.set_title("Asset-backed commercial paper outstanding, 2001-2010")
+plotting.source_note(fig, "Source: Federal Reserve commercial paper statistics via FRED (weekly).")
+plt.show()
+print(f"Peak {abcp.max():.0f} bn on {abcp.idxmax():%d %b %Y}; end-2008 {abcp.loc['2008-12'].iloc[-1]:.0f} bn")
+
+#%% md
+The ABCP market more than doubled between 2004 and the summer of 2007, to about 1.2 trillion dollars, and then shrank by hundreds of billions within months. Session 10 follows this run.
+
+## 5. Credit default swaps and AIG
+
+A credit default swap (CDS) is insurance against the default of a reference entity or security: the buyer pays a periodic premium and receives compensation if a credit event occurs. CDS allowed banks to hedge the credit risk of their holdings, and with it to reduce regulatory capital, and allowed investors to bet against subprime securities without owning them. The market was over-the-counter, bilateral and opaque. AIG Financial Products, a subsidiary of the insurance group, sold protection on hundreds of billions of dollars of super-senior CDO tranches without holding capital against the risk, relying on the AAA rating of its parent. Its contracts required it to post collateral when the value of the insured securities fell or when its own rating was cut; in September 2008 both happened, and AIG could not meet the calls {cite:p}`FCIC2011`. Because its counterparties included most major banks, the U.S. government judged its failure intolerable (Session 10).
+
+## 6. Global imbalances and the demand for safe assets
+
+The U.S. current account deficit reached about 6 percent of GDP in 2006. {cite:t}`Bernanke2005` attributed it to a "global saving glut": high saving in emerging Asia, partly as self-insurance after the crises of the 1990s (Session 7), and in oil exporters, which flowed into U.S. assets and lowered long-term interest rates. {cite:t}`CaballeroFarhiGourinchas2008` model the demand for safe stores of value from countries with underdeveloped financial systems, which the United States supplied; securitisation met part of this demand by manufacturing "safe" AAA securities out of risky loans.
+
+Capital flows from emerging Asia went mainly into Treasury and agency securities. The private-label securities were bought to a large extent by European banks, which funded the purchases by borrowing dollars in U.S. money markets: {cite:t}`Shin2012` shows that gross flows between the United States and Europe were much larger than net flows from Asia, a "global banking glut" in which European banks intermediated U.S. dollars back into U.S. mortgage assets. This explains why European banks were among the first and largest casualties of the crisis and why their dollar funding needs required swap lines from the Federal Reserve (Session 11).
+
+## 7. Regulation, incentives and beliefs
+
+**Regulation.** Bank capital rules encouraged holding highly rated securities, which carried low risk weights, and moving assets into off-balance-sheet vehicles. The supervision of investment banks was weak: in 2004 the SEC allowed the largest broker-dealers to use their own risk models to compute capital under its Consolidated Supervised Entities programme. U.S. regulation was fragmented across many agencies, and no agency was responsible for the system as a whole. The role of housing policy, particularly the affordable-housing goals of the GSEs, is debated: the majority of the {cite:t}`FCIC2011` concluded that the GSEs followed rather than led the market in risky lending, while a dissenting member attributed a central role to government housing policy.
+
+**Incentives.** Mortgage brokers were paid by volume; securitisers earned fees at issuance; traders' bonuses rewarded short-term profits, while the tail risk of super-senior holdings appeared only in rare states; and large institutions expected to be rescued if they failed.
+
+**Beliefs.** Incentive problems cannot explain why many insiders lost their own money. {cite:t}`ChengRainaXiong2014` find that mid-level managers in securitised finance bought more and more expensive homes for themselves during the boom than comparison groups, and did not sell before the crash: they did not see the crisis coming either. {cite:t}`FooteGerardiWillen2012` argue that the key error was a widespread belief that house prices would keep rising; analysts at major banks modelled the consequences of a national price decline but assigned it a low probability. {cite:t}`GennaioliShleifer2018` formalise this as "diagnostic expectations", which overweight recent good news, and argue that the crisis was a crisis of beliefs as much as of incentives.
+
+## 8. Summary
+
+The U.S. housing boom of 1997-2006 was unprecedented in a century of data and was financed by an expansion of mortgage credit, increasingly through private-label securitisation of riskier loans. Tranching turned these loans into senior securities rated AAA, whose safety depended on low correlation of defaults, an assumption that failed precisely in the state of the world (a national price decline) that mattered. Resecuritisation magnified the sensitivity. The securities were held by shadow banks that financed them with short-term, runnable liabilities and procyclical leverage, by European banks funded in dollars, and were insured by AIG without capital. Global demand for safe assets, regulatory arbitrage, incentives and extrapolative beliefs all contributed.
+
+## Exercises
+
+:::{exercise} Model risk in tranche ratings
+:label: ex-9-1
+For the senior 7-15 percent tranche, compute the probability of loss on a grid of default probabilities $p \in [0.02, 0.10]$ and correlations $\rho \in [0.05, 0.40]$, and display it as a heat map. If a rating agency estimated $p = 0.04$ and $\rho = 0.10$ while the true values were $p = 0.06$ and $\rho = 0.25$, by what factor did it underestimate the risk? Compare with the same calculation for a single mortgage.
+:::
+
+:::{solution} ex-9-1
+:class: dropdown
+```python
+ps, rs = np.linspace(0.02, 0.10, 17), np.linspace(0.05, 0.40, 15)
+grid = np.array([[models.tranche_stats(p, r, 0.07, 0.15)["p_hit"] for p in ps] for r in rs])
+plt.imshow(grid, origin="lower", aspect="auto", extent=[ps[0], ps[-1], rs[0], rs[-1]], cmap="Blues")
+plt.colorbar(label="P(loss)"); plt.xlabel("p"); plt.ylabel("rho"); plt.show()
+est = models.tranche_stats(0.04, 0.10, 0.07, 0.15)["p_hit"]
+true = models.tranche_stats(0.06, 0.25, 0.07, 0.15)["p_hit"]
+print(est, true, true / est, "single loan:", 0.06 / 0.04)
+```
+The tranche's probability of loss rises by a factor of the order of ten or more, while the default probability of a single mortgage rises by a factor of 1.5. Tranching concentrates model risk.
+:::
+
+:::{exercise} Haircuts and leverage
+:label: ex-9-2
+A dealer holds 100 of securities financed by 98 of repo (a 2 percent haircut) and 2 of equity. The price of the securities falls by 1 percent and the haircut rises to 10 percent. How much must the dealer sell, at the new price, to remain financed if it cannot raise equity? What happens next if all dealers are in the same position and their sales lower the price further?
+:::
+
+:::{solution} ex-9-2
+:class: dropdown
+After the price fall the securities are worth 99, repo debt is still 98 and equity is 1. With a 10 percent haircut, each unit of equity supports at most 10 of securities, so the dealer can keep only 10 and must sell 89, almost nine tenths of its holdings. If all dealers sell at once, the price falls further, which reduces their equity again and forces more sales, while lenders may raise haircuts again: the margin and loss spirals of {cite:t}`BrunnermeierPedersen2009`. A small price fall combined with a rise in haircuts forces near-total deleveraging.
+:::
+
+:::{exercise} Credit and income growth
+:label: ex-9-3
+The Federal Reserve's Z.1 accounts give household mortgage debt; FRED also provides real disposable personal income (`DSPIC96`). Compute the ratio of mortgage debt to disposable income from 1980 to 2024 and compare its increase in 2000-2007 with the increase in the price-to-income ratio of housing (Case-Shiller index divided by nominal disposable income per capita, `A229RC0`). What do the two ratios suggest about the sustainability of the boom?
+:::
+
+:::{solution} ex-9-3
+:class: dropdown
+```python
+d = data.fred(["HHMSDODNS", "DSPI", "A229RC0", "CSUSHPINSA"]).resample("QS").mean()
+debt_income = d.HHMSDODNS / 1000 / d.DSPI * 100
+price_income = d.CSUSHPINSA / d.A229RC0
+pd.DataFrame({"debt/income": debt_income, "price/income (index)": price_income / price_income.loc["2000"].mean() * 100}).loc["1990":"2015"].plot()
+plt.show()
+```
+Both ratios rose by about a third or more between 2000 and 2006, far outside their previous range; they reverted after 2007. Rising debt relative to income is sustainable only if incomes or prices keep rising.
+:::

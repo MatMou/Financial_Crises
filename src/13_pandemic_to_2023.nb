@@ -1,0 +1,220 @@
+#%% md
+# Session 13. From the pandemic to the bank runs of 2023
+
+The decade after the global financial crisis tested the reformed system three times. In March 2020, the pandemic triggered a "dash for cash" in which even the market for U.S. Treasury securities, the safest and most liquid in the world, stopped functioning. In 2022, the fastest increase in interest rates in four decades exposed the interest-rate risk accumulated in the era of low rates: British pension funds using leveraged liability-driven investment (LDI) strategies faced a collateral spiral in September 2022, and in March 2023 Silicon Valley Bank and Signature Bank failed after the fastest bank runs on record, followed by First Republic Bank in May and by the emergency takeover of Credit Suisse. None of these episodes became a systemic banking crisis in the sense of Session 1 {cite:p}`LaevenValencia2026`, because the authorities intervened massively and quickly. This session examines why the episodes happened, what stopped them, and what they reveal about the post-2008 system.
+
+**Learning objectives.** After this session you should be able to:
+
+1. explain the dash for cash of March 2020 and why Treasury yields rose during a flight to safety;
+2. describe the Federal Reserve's response in 2020 and the role of non-bank financial intermediaries;
+3. explain the mechanism of the 2022 LDI crisis in the United Kingdom;
+4. compute the effect of a rise in interest rates on a bank's economic capital, and explain the runs on SVB and Signature Bank;
+5. compare the resolution of Credit Suisse with the post-2008 resolution framework;
+6. evaluate the lessons of 2020-2023 for regulation of banks and non-banks.
+
+**Key readings.** {cite:t}`VissingJorgensen2021`; {cite:t}`HaddadMoreiraMuir2021`; {cite:t}`FalatoGoldsteinHortacsu2021`; {cite:t}`JiangMatvosPiskorskiSeru2024`; {cite:t}`FederalReserve2023SVB`; {cite:t}`LaevenValencia2026`, section IV.A.
+
+#%% code
+# Setup
+import sys, pathlib, warnings
+ROOT = next(p for p in [pathlib.Path.cwd(), *pathlib.Path.cwd().parents] if (p / "crisislab").is_dir())
+sys.path.insert(0, str(ROOT))
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from crisislab import data, plotting
+
+plotting.set_style()
+pd.options.display.float_format = "{:.2f}".format
+
+#%% md
+## 1. March 2020: the dash for cash
+
+The spread of COVID-19 and the lockdowns of March 2020 produced the fastest collapse of economic activity on record. U.S. initial claims for unemployment insurance rose from about 200,000 a week in early March to almost 7 million in the week ending 28 March, and the unemployment rate rose from 3.5 percent in February to 14.7 percent in April. Financial markets anticipated the collapse: the S&P 500 fell by about a third between 19 February and 23 March, and the VIX index of implied volatility closed at a record 82.7 on 16 March.
+
+What made March 2020 a financial crisis rather than only a market crash was the scramble for liquidity. Firms drew on their credit lines; investors redeemed shares of prime money-market funds and of bond mutual funds; foreign central banks and investors sold Treasuries to raise dollars; and leveraged hedge funds unwound "basis trades" that had exploited small price differences between Treasury bonds and futures. The usual flight to safety, in which Treasury yields fall when risky assets fall, reversed: in the week from 9 to 18 March, the 10-year Treasury yield rose by more than half a percentage point while stocks collapsed. Dealers, constrained by their balance-sheet capacity, could not absorb the sales, and bid-ask spreads in Treasuries widened to levels not seen since 2008 {cite:p}`Duffie2020,VissingJorgensen2021`.
+
+#%% code
+f = data.fred(["DGS10", "VIXCLS", "DCPN3M", "DTB3"]).loc["2020-02-01":"2020-05-31"]
+fig, axes = plt.subplots(1, 3, figsize=(11, 3.4))
+axes[0].plot(f["DGS10"].dropna(), color=plotting.PALETTE[0])
+axes[0].set_title("10-year Treasury yield (%)")
+axes[1].plot(f["VIXCLS"].dropna(), color=plotting.PALETTE[1])
+axes[1].set_title("VIX implied volatility")
+axes[2].plot((f["DCPN3M"] - f["DTB3"]).dropna(), color=plotting.PALETTE[2])
+axes[2].set_title("3-month nonfinancial CP minus T-bill (pp)")
+for ax in axes:
+    for d in ["2020-03-15", "2020-03-23"]:
+        ax.axvline(pd.Timestamp(d), color=plotting.TEXT2, lw=0.8, ls="--")
+    ax.tick_params(axis="x", rotation=45)
+plotting.source_note(fig, "Dashed lines: 15 March (rate cut to zero, purchases) and 23 March 2020 (open-ended purchases, credit facilities). Source: FRED.")
+plt.show()
+print(f"10-year yield: 9 Mar {f.loc['2020-03-09', 'DGS10']:.2f}%, 18 Mar {f.loc['2020-03-18', 'DGS10']:.2f}%")
+
+#%% md
+{cite:t}`HaddadMoreiraMuir2021` show that in mid-March the prices of the safest corporate bonds and of bond exchange-traded funds fell relative to their fundamentals, as investors sold what they could sell: "when selling becomes viral". {cite:t}`FalatoGoldsteinHortacsu2021` document large outflows from corporate bond mutual funds, especially funds holding illiquid assets, which offer daily redemption against illiquid assets, a liquidity mismatch similar to that of a bank (Session 2). Prime institutional money-market funds again suffered a run, despite the 2014 reforms; {cite:t}`LiLiMacchiavelliZhou2021` find that the possibility of redemption fees and gates, introduced by those reforms, accelerated the run as investors redeemed to avoid being locked in.
+
+## 2. The response
+
+The Federal Reserve cut its policy rate to zero on 15 March 2020 and announced purchases of 700 billion dollars of Treasuries and MBS; on 23 March it made the purchases open-ended. It revived the facilities of 2008 (the Commercial Paper Funding Facility, the Primary Dealer Credit Facility and a Money Market Mutual Fund Liquidity Facility) and, for the first time, created facilities to buy corporate bonds, including through exchange-traded funds, and to lend to states, municipalities and mid-sized firms. Swap lines with foreign central banks were expanded, and a new repo facility allowed foreign official holders to borrow against their Treasuries instead of selling them. The CARES Act of 27 March 2020 provided about 2.2 trillion dollars of fiscal support, including equity for the Fed's credit facilities.
+
+The announcements alone stabilised most markets. Corporate bond spreads fell sharply after 23 March, long before the facilities bought significant amounts: the corporate bond facilities eventually bought only about 14 billion dollars of bonds and ETFs. Like OMT in 2012 (Session 12), a credible backstop changed expectations without being used. The Federal Reserve's balance sheet nonetheless grew from about 4.2 trillion dollars in February 2020 to about 7 trillion in June, mostly through Treasury purchases, and to almost 9 trillion by 2022.
+
+#%% code
+w = data.fred("WALCL")["WALCL"].dropna().loc["2019":"2024"] / 1e6
+fig, ax = plt.subplots()
+ax.plot(w.index, w, color=plotting.PALETTE[0])
+plotting.mark_events(ax, {"2020-03-15": "Rate cut to zero", "2022-06-01": "Run-off begins",
+                          "2023-03-12": "SVB: new facility"}, y=0.35)
+ax.set_ylabel("Trillions of dollars")
+ax.set_title("Total assets of the Federal Reserve, 2019-2024")
+plotting.source_note(fig, "Source: Federal Reserve H.4.1 via FRED.")
+plt.show()
+
+#%% md
+The response was criticised from two sides. Some argued that the backstop of corporate bond markets, after the rescue of money-market funds in 2008, extended moral hazard to non-bank intermediaries and to corporate borrowers, who had increased leverage throughout the 2010s. Others noted that the Fed had again been forced to act as market maker of last resort for the Treasury market and proposed permanent solutions: central clearing of Treasury trades, which U.S. regulators mandated in 2023, and a standing repo facility, which the Fed created in 2021.
+
+## 3. Inflation and the end of low rates
+
+Inflation rose from 2021, driven by the recovery of demand, fiscal support, supply bottlenecks and, after Russia's invasion of Ukraine in February 2022, energy and food prices. U.S. consumer price inflation peaked at about 9 percent in June 2022. The Federal Reserve raised its policy rate from near zero in March 2022 to 5.25-5.5 percent in July 2023, the fastest tightening since the early 1980s, and other central banks did the same.
+
+#%% code
+m = data.fred(["DFF", "CPIAUCSL", "DGS2", "DGS10"])
+infl = (m["CPIAUCSL"].dropna() / m["CPIAUCSL"].dropna().shift(12) - 1) * 100
+fig, ax = plt.subplots()
+ax.plot(infl.loc["2019":"2025"], color=plotting.PALETTE[1], label="CPI inflation, 12 months (%)")
+ax.plot(m["DFF"].dropna().loc["2019":"2025"], color=plotting.PALETTE[0], label="Effective federal funds rate (%)")
+ax.plot(m["DGS10"].dropna().loc["2019":"2025"], color=plotting.PALETTE[2], lw=1, label="10-year Treasury yield (%)")
+ax.set_title("Inflation and the tightening of 2022-2023")
+ax.legend(loc="upper left")
+plotting.source_note(fig, "Sources: BLS, Federal Reserve via FRED.")
+plt.show()
+print(f"CPI inflation peak: {infl.loc['2021':'2023'].max():.1f}% in {infl.loc['2021':'2023'].idxmax():%B %Y}")
+
+#%% md
+Rising rates lowered the market value of long-term fixed-income assets throughout the financial system: the market value of a 10-year bond with a 1.5 percent coupon falls by about 20 percent when its yield rises from 1.5 to 4 percent. The losses were borne by the holders of these assets: central banks, insurers, pension funds and banks. Where the holders were leveraged or funded by runnable liabilities, the losses became a source of instability.
+
+## 4. The British LDI crisis of September 2022
+
+Many U.K. defined-benefit pension funds used liability-driven investment strategies: to hedge the interest-rate sensitivity of their long-term liabilities, they held long-dated gilts and interest-rate swaps, often with leverage through repo and derivatives, in pooled or segregated LDI funds. When gilt yields rise, the value of their liabilities falls, so the funds' overall position is hedged, but the leveraged hedges require immediate cash collateral, while the gain on liabilities is not available as cash.
+
+On 23 September 2022 the U.K. government announced a "mini-budget" of unfunded tax cuts. Long-dated gilt yields rose by more than one percentage point within a few days, the fastest increase on record. LDI funds faced collateral calls that they could meet only by selling gilts, which pushed yields higher and triggered further calls: a liquidity spiral of the kind modelled by {cite:t}`BrunnermeierPedersen2009`, in the market for the government's own debt. On 28 September the Bank of England announced temporary purchases of long-dated gilts, up to 5 billion pounds a day until 14 October, explicitly for financial stability rather than monetary policy, while it was preparing to sell gilts to tighten monetary policy {cite:p}`BankofEngland2022`. The purchases, which totalled about 19 billion pounds, stopped the spiral; the government reversed most of the tax measures and the Prime Minister resigned. The episode showed that leverage in non-banks, combined with a sharp move in rates, could threaten the core government bond market of an advanced economy.
+
+## 5. The bank runs of March 2023
+
+### 5.1 Silicon Valley Bank
+
+Silicon Valley Bank was the sixteenth-largest U.S. bank, with assets of about 210 billion dollars at the end of 2022. Its deposits had tripled during 2020-2021 as its clients, technology firms and venture-capital funds, raised money. It invested much of the inflow in long-term Treasuries and agency MBS, a large part classified as "held to maturity", which allowed the bank not to recognise their fall in market value in its accounts or its regulatory capital. Two features made it fragile: about 90 percent of its deposits exceeded the insurance limit of 250,000 dollars {cite:p}`LaevenValencia2026`, and its depositors were few, concentrated in one industry and connected through the same investors.
+
+The next cell computes the economic loss of a stylised bank with SVB's characteristics when rates rise.
+
+#%% code
+def bond_price(coupon, ytm, years):
+    """Price per 100 of face value of an annual-coupon bond."""
+    t = np.arange(1, years + 1)
+    return float(np.sum(coupon * 100 / (1 + ytm) ** t) + 100 / (1 + ytm) ** years)
+
+assets = 100.0
+securities_share = 0.55          # share of assets in long-term fixed-rate securities
+equity = 7.5                     # book equity, % of assets
+coupon, maturity = 0.015, 10     # securities bought in 2020-2021 at low yields
+for new_yield in [0.015, 0.025, 0.035, 0.045]:
+    loss = securities_share * assets * (1 - bond_price(coupon, new_yield, maturity) / 100)
+    print(f"yield {new_yield:.1%}: loss on securities {loss:5.1f}% of assets; economic equity {equity - loss:5.1f}% of assets")
+
+#%% md
+With more than half of its assets in securities bought at yields of 1 to 2 percent, a rise in yields of less than 2 percentage points wipes out the equity of such a bank on a market-value basis, even though its book equity is unchanged. This was SVB's situation at the end of 2022: unrealised losses on its held-to-maturity portfolio were roughly equal to its equity. The FDIC reported unrealised losses of about 620 billion dollars on the securities of all U.S. banks at the end of 2022. {cite:t}`JiangMatvosPiskorskiSeru2024` estimate that the market value of U.S. bank assets was about 2 trillion dollars lower than their book value in early 2023, once loans are also marked to market, and that many banks would have been insolvent on a market-value basis if a large share of their uninsured depositors had run.
+
+Insolvency at market value does not cause a run by itself, since a bank can hold assets to maturity if its depositors stay. On 8 March 2023 SVB announced that it had sold available-for-sale securities at a loss of 1.8 billion dollars and would raise equity. Venture-capital funds advised their portfolio companies to move their deposits, and on 9 March depositors withdrew 42 billion dollars, about a quarter of SVB's deposits, in a single day, with requests for about 100 billion more queued for the next. The bank was closed on the morning of 10 March. Signature Bank, with a similar concentration of uninsured deposits from crypto and real-estate firms, lost about 20 percent of its deposits in two days and was closed on 12 March {cite:p}`LaevenValencia2026`. Social media and mobile banking made these runs much faster than any in history; the global-games logic of Session 2 explains why: uninsured depositors with a costless option to move their funds to a large bank (a high $\lambda$) run on smaller bad news.
+
+### 5.2 Containment
+
+On 12 March, the Treasury, the Federal Reserve and the FDIC invoked the systemic-risk exception to protect all depositors of SVB and Signature, including uninsured ones, and the Federal Reserve created the Bank Term Funding Program, which lent to banks against Treasuries and agency securities valued **at par** rather than at market value, so that banks could meet withdrawals without realising losses. Borrowing at the discount window reached a record. The next figure shows the movement of deposits from small to large U.S. banks and the borrowing at the discount window.
+
+#%% code
+dep = data.fred(["DPSSCBW027SBOG", "DPSLCBW027SBOG", "WLCFLPCL"]).loc["2022-10":"2023-06"].dropna()
+fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.7))
+for col, lab, c in [("DPSSCBW027SBOG", "Small domestically chartered banks", plotting.PALETTE[1]),
+                    ("DPSLCBW027SBOG", "Large domestically chartered banks", plotting.PALETTE[0])]:
+    s = dep[col] / dep.loc["2023-03-01", col] * 100
+    axes[0].plot(s.index, s, color=c, marker="o", ms=3, label=lab)
+axes[0].axhline(100, color=plotting.TEXT2, lw=0.8)
+axes[0].set_title("Deposits, 1 March 2023 = 100")
+axes[0].legend(loc="lower left", fontsize=8)
+axes[1].bar(dep.index, dep["WLCFLPCL"] / 1000, width=5, color=plotting.PALETTE[2])
+axes[1].set_title("Primary credit at the discount window (bn $)")
+for ax in axes:
+    ax.tick_params(axis="x", rotation=45)
+plotting.source_note(fig, "Sources: Federal Reserve H.8 (weekly, seasonally adjusted) and H.4.1 via FRED.")
+plt.show()
+chg = dep.loc["2023-03-15"] - dep.loc["2023-03-08"]
+print(f"Week to 15 March 2023: small banks {chg['DPSSCBW027SBOG']:+.0f} bn, large banks {chg['DPSLCBW027SBOG']:+.0f} bn; "
+      f"discount window on 15 March: {dep.loc['2023-03-15', 'WLCFLPCL'] / 1000:.0f} bn")
+
+#%% md
+In the week of the SVB failure, deposits at small banks fell by about 150 billion dollars while those at large banks rose, a flight to perceived safety within the banking system, and discount-window borrowing jumped to about 150 billion dollars, above its 2008 peak. First Republic Bank, with a high share of uninsured deposits from wealthy clients and large unrealised losses on fixed-rate mortgages, survived a deposit outflow of about 100 billion dollars with deposits placed by eleven large banks, but failed on 1 May and was sold to JPMorgan Chase. The three failed banks held 367 billion dollars of deposits, about 2 percent of U.S. deposits {cite:p}`LaevenValencia2026`.
+
+The Federal Reserve's own review attributed SVB's failure to its management's failure to manage interest-rate and liquidity risk, and to supervisors who identified the problems but did not act with sufficient force, in a context in which regulatory requirements for banks of its size had been relaxed in 2018-2019 {cite:p}`FederalReserve2023SVB`.
+
+### 5.3 Credit Suisse
+
+Credit Suisse, a global systemically important bank with a decade of losses, scandals and management changes, lost deposits steadily in late 2022. After the U.S. failures, its share price fell by about a quarter on 15 March 2023 when its largest shareholder said it would not provide more capital. The Swiss National Bank provided emergency liquidity of about 168 billion francs, and on 19 March the Swiss authorities arranged a takeover by UBS for 3 billion francs, with a government guarantee against losses on part of the assets {cite:p}`LaevenValencia2026`. About 16 billion francs of Additional Tier 1 bonds were written down to zero, while shareholders received UBS shares, which reversed the usual order of priority and provoked litigation.
+
+The resolution framework built after 2008 was designed for exactly this case: a global bank whose losses would be absorbed by creditors through bail-in, under a resolution plan agreed with foreign authorities. The authorities chose a merger instead, judging that resolution in a panic was too risky. The episode raised the question of whether the post-2008 resolution regime is usable for a large bank, and left Switzerland with a single global bank whose balance sheet is about twice the country's GDP.
+
+## 6. Lessons
+
+The episodes of 2020-2023 share three features. First, the main vulnerabilities had migrated to places the post-2008 reforms covered less: money-market and bond funds, hedge funds' leveraged Treasury trades, pension funds' leveraged hedges, and mid-sized banks exempted from the strictest rules. Second, interest-rate risk, which had been neglected during a decade of low rates, was the common source of losses in 2022-2023, as it had been for the savings and loans in the early 1980s (Session 6). Third, runs were faster than ever, which compresses the time available to supervisors and argues for liquidity rules that assume faster outflows, for marking securities to market in capital ratios, and for central banks that can lend to a wider set of institutions against a wider set of collateral. Finally, the absence of a systemic crisis owed much to the willingness of the authorities to extend guarantees beyond their formal limits, which preserves stability today at the cost of the expectation of protection tomorrow.
+
+## 7. Summary
+
+In March 2020 a dash for cash disrupted even the Treasury market, and the Federal Reserve stabilised markets with unprecedented asset purchases and backstops for non-bank credit, which worked largely through announcement effects. The inflation and rapid tightening of 2022-2023 exposed interest-rate risk: a collateral spiral in leveraged LDI strategies forced the Bank of England to intervene in the gilt market, and runs by concentrated uninsured depositors brought down SVB, Signature and First Republic, while Credit Suisse was taken over by UBS. Massive and rapid intervention prevented a systemic crisis, but the episodes showed that vulnerabilities had moved to non-banks and mid-sized banks, and that runs had become much faster.
+
+## Exercises
+
+:::{exercise} Duration and capital
+:label: ex-13-1
+Generalise the stylised bank calculation: for securities shares of 20, 40 and 60 percent of assets, average maturities of 3, 7 and 15 years and a coupon of 1.5 percent, compute the rise in yields that eliminates economic equity of 7.5 percent of assets. Which combination describes a typical U.S. bank in 2022, and which describes SVB?
+:::
+
+:::{solution} ex-13-1
+:class: dropdown
+```python
+from scipy.optimize import brentq
+for share in [0.2, 0.4, 0.6]:
+    for mat in [3, 7, 15]:
+        f_ = lambda y_: share * 100 * (1 - bond_price(0.015, y_, mat) / 100) - 7.5
+        try:
+            print(share, mat, f"{brentq(f_, 0.015, 0.5) - 0.015:.2%}")
+        except ValueError:
+            print(share, mat, "equity survives any yield up to 50%")
+```
+A bank with a small, short portfolio can withstand very large increases; a bank with 60 percent of assets in long securities loses its equity after about 2 percentage points. SVB was close to the latter case; most banks held smaller and shorter portfolios but had long-term fixed-rate loans with similar exposure.
+:::
+
+:::{exercise} Deposit flight across bank sizes
+:label: ex-13-2
+Using the H.8 series for small and large domestically chartered banks (`DPSSCBW027SBOG`, `DPSLCBW027SBOG`), compute the weekly percentage changes in deposits from January 2022 to December 2023. Identify the five weeks with the largest relative outflows from small banks. How large was the outflow in March 2023 relative to the steady decline of deposits during 2022, and what explains that decline?
+:::
+
+:::{solution} ex-13-2
+:class: dropdown
+```python
+d = data.fred(["DPSSCBW027SBOG", "DPSLCBW027SBOG"]).loc["2022":"2023"].dropna()
+pct = d.pct_change() * 100
+print(pct["DPSSCBW027SBOG"].nsmallest(5).round(2))
+```
+The week to 15 March 2023 stands out, with an outflow of about 3 percent in one week. During 2022 deposits fell gradually as quantitative tightening drained reserves and as depositors moved to money-market funds that passed through higher rates, while banks kept deposit rates low.
+:::
+
+:::{exercise} Was 2023 a systemic crisis?
+:label: ex-13-3
+Apply the Laeven-Valencia criteria (Session 1) to the United States in 2023 and to Switzerland in 2023, using the figures reported in this session. Which criteria are met? Do you agree with the classification of both episodes as non-systemic? What would have happened to the classification without the guarantees of 12 March?
+:::
+
+:::{solution} ex-13-3
+:class: dropdown
+Signs of distress were significant in both cases. For the United States, liquidity support peaked at about 1 percent of bank liabilities (threshold 5 percent), there were no restructuring costs, nationalisations or system-wide guarantees, only institution-specific ones; at most one of the six intervention criteria (significant guarantees, arguably) is met. For Switzerland, liquidity support reached about 4.5 percent of banking-system liabilities, just below the threshold, and the asset guarantee carried no outlay. The classification hinges on the effectiveness of early intervention: had runs spread to other mid-sized banks before the guarantees, liquidity support and fiscal costs could easily have crossed the thresholds. The definition records the policy response, so successful prevention lowers the count of crises, a limitation noted in Session 1.
+:::

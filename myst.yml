@@ -1,0 +1,84 @@
+# MyST configuration: Economic and Financial Crises
+version: 1
+
+project:
+  id: economic-financial-crises
+  title: "Economic and Financial Crises: History, Theory and Evidence"
+  subtitle: A graduate course with reproducible Python
+  description: >
+    A course on the causes, dynamics, consequences and management of financial
+    crises from the seventeenth century to 2023, combining history, theory and
+    empirical analysis of real data.
+  authors:
+    - name: Mathis Mourey
+      affiliations:
+        - The Hague University of Applied Sciences
+  keywords:
+    - financial crises
+    - banking crises
+    - early warning systems
+    - financial stability
+    - economic history
+    - Python
+  github: https://github.com/MatMou/Financial-Crises
+  license:
+    content: CC-BY-4.0
+    code: MIT
+  open_access: true
+  bibliography:
+    - references.bib
+  numbering:
+    headings: false
+    equation: true
+    figure: true
+    table: true
+  jupyter: false
+  toc:
+    - file: intro.md
+    - file: syllabus.md
+    - title: "Part I: Foundations"
+      children:
+        - file: sessions/01_what_is_a_crisis.ipynb
+        - file: sessions/02_theories_of_fragility.ipynb
+        - file: sessions/03_macroeconomics_of_crises.ipynb
+    - title: "Part II: Historical crises"
+      children:
+        - file: sessions/04_early_crises_gold_standard.ipynb
+        - file: sessions/05_great_depression.ipynb
+        - file: sessions/06_bretton_woods_debt_crisis_sl.ipynb
+        - file: sessions/07_emerging_market_crises.ipynb
+        - file: sessions/08_dotcom_bubble.ipynb
+    - title: "Part III: The global financial crisis and the euro area"
+      children:
+        - file: sessions/09_gfc_buildup.ipynb
+        - file: sessions/10_gfc_unfolding.ipynb
+        - file: sessions/11_gfc_policy_response.ipynb
+        - file: sessions/12_euro_area_crisis.ipynb
+    - title: "Part IV: Recent crises and emerging risks"
+      children:
+        - file: sessions/13_pandemic_to_2023.ipynb
+        - file: sessions/14_crypto_crises.ipynb
+        - file: sessions/15_emerging_risks.ipynb
+    - title: "Part V: Analytics, policy and synthesis"
+      children:
+        - file: sessions/16_measuring_predicting_crises.ipynb
+        - file: sessions/17_policy_toolkit.ipynb
+        - file: sessions/18_synthesis.ipynb
+    - title: Appendices
+      children:
+        - file: appendix/assessment.md
+        - file: project/ewi_starter.ipynb
+        - file: appendix/data.md
+        - file: appendix/toolkit.md
+
+site:
+  title: Economic and Financial Crises
+  template: book-theme
+  nav:
+    - title: OpenModules
+      url: https://matmou.github.io/OpenModules
+  actions:
+    - title: Source on GitHub
+      url: https://github.com/MatMou/Financial-Crises
+  options:
+    folders: true
